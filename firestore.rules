@@ -1,0 +1,377 @@
+rules_version = '2';
+
+// =============================================================================
+// Assumed Data Model (XperienceFx Platform)
+// =============================================================================
+//
+// Collection: users/{uid}
+//   - uid: string (immutable, matches auth.uid)
+//   - firstName: string (1..100 chars, owner-editable)
+//   - lastName: string (1..100 chars, owner-editable)
+//   - email: string (immutable by client)
+//   - phoneNumber: string (immutable by client)
+//   - country: string (2..100 chars, owner-editable)
+//   - address: string (0..300 chars, owner-editable)
+//   - emailVerified: bool (server-managed, immutable by client)
+//   - phoneVerified: bool (server-managed, immutable by client)
+//   - kycStatus: string (server-managed, immutable by client)
+//   - accountStatus: string (server-managed, immutable by client)
+//   - role: string (server-managed, immutable by client)
+//   - preferredLanguage: string (2..16 chars, owner-editable)
+//   - notificationPreferences: map (<= 20 keys, owner-editable)
+//   - createdAt: timestamp (immutable)
+//
+// Collection: wallets/{uid}
+//   - Authoritative NGN/USD balances. Owner read only; zero client writes.
+//
+// Collections (user-owned, server-written):
+//   - wallet_transactions/{id} (userId == auth.uid)
+//   - subscriptions/{id} (userId == auth.uid)
+//   - investments/{id} (userId == auth.uid)
+//   - investor_performance/{id} (userId == auth.uid)
+//   - withdrawals/{id} (userId == auth.uid)
+//   - bank_accounts/{id} (userId == auth.uid)
+//   - activity_feed/{id} (userId == auth.uid)
+//   - user_sessions/{id} (userId == auth.uid)
+//   - security_events/{id} (userId == auth.uid)
+//   - kyc_records/{uid} (doc id == auth.uid)
+//
+// Collection: notifications/{id}
+//   - userId: string (immutable, matches auth.uid)
+//   - isRead: bool (owner-editable only)
+//   - title, body, category, createdAt, relatedRoute, relatedId (immutable)
+//
+// Collection: packages/{packageId}
+//   - Authenticated read; admin write with strict schema validation.
+//   - Prices may be null when unconfigured by admin.
+//
+// Document: platform_settings/global
+//   - Authenticated read; admin write with strict schema validation.
+//
+// Collection: performance_records/{id}
+//   - Authenticated read only when status in ['approved', 'revised'].
+//   - Admin / investment_manager read all. Zero client writes.
+//
+// Restricted Server-Only / Admin-Only Collections:
+//   - otp_challenges/{id}: zero client read/write
+//   - user_security/{uid}: zero client read/write
+//   - audit_logs/{id}: super_admin read only; zero client writes
+//   - commissions/{id}: developer / super_admin / finance_admin read only; zero client writes
+//
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------------------
+    // Default Deny
+    // -------------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Helper Functions
+    // -------------------------------------------------------------------------
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && resource != null && resource.data.userId == request.auth.uid;
+    }
+
+    function hasAdminRole(roles) {
+      return isAuthenticated() &&
+             ('adminRole' in request.auth.token) &&
+             request.auth.token.adminRole is string &&
+             request.auth.token.adminRole in roles;
+    }
+
+    function isAdmin() {
+      return hasAdminRole(['super_admin', 'finance_admin', 'investment_manager']);
+    }
+
+    function isSuperAdmin() {
+      return hasAdminRole(['super_admin']);
+    }
+
+    function isInvestmentManager() {
+      return hasAdminRole(['super_admin', 'investment_manager']);
+    }
+
+    function isDeveloperOrAdmin() {
+      return hasAdminRole(['super_admin', 'finance_admin', 'developer']);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             request.resource.data[field] == null ||
+             (request.resource.data[field] is string &&
+              request.resource.data[field].size() >= minLen &&
+              request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalNonNegativeNumber(field) {
+      return !(field in request.resource.data) ||
+             request.resource.data[field] == null ||
+             (request.resource.data[field] is number &&
+              request.resource.data[field] >= 0);
+    }
+
+    // -------------------------------------------------------------------------
+    // Domain Validators
+    // -------------------------------------------------------------------------
+    function isValidUserProfileUpdate() {
+      let editableFields = [
+        'firstName',
+        'lastName',
+        'country',
+        'address',
+        'preferredLanguage',
+        'notificationPreferences'
+      ];
+      let protectedFields = [
+        'uid',
+        'email',
+        'phoneNumber',
+        'emailVerified',
+        'phoneVerified',
+        'kycStatus',
+        'accountStatus',
+        'role',
+        'createdAt'
+      ];
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(editableFields) &&
+             areImmutableFieldsUnchanged(protectedFields) &&
+             isValidOptionalString('firstName', 1, 100) &&
+             isValidOptionalString('lastName', 1, 100) &&
+             isValidOptionalString('country', 2, 100) &&
+             isValidOptionalString('address', 0, 300) &&
+             isValidOptionalString('preferredLanguage', 2, 16) &&
+             (!('notificationPreferences' in request.resource.data) ||
+              (request.resource.data.notificationPreferences is map &&
+               request.resource.data.notificationPreferences.keys().size() <= 20));
+    }
+
+    function isValidNotificationReadUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']) &&
+             request.resource.data.isRead is bool &&
+             request.resource.data.userId == resource.data.userId;
+    }
+
+    function isValidPackage(data) {
+      let allowedFields = [
+        'name',
+        'description',
+        'subscriptionPriceNgn',
+        'subscriptionPriceUsd',
+        'validityMonths',
+        'indicativeMonthlyReturnMin',
+        'indicativeMonthlyReturnMax',
+        'riskClassification',
+        'tradingApproach',
+        'availableDurationsMonths',
+        'isAvailable',
+        'minInvestmentNgn',
+        'maxInvestmentNgn',
+        'minInvestmentUsd',
+        'maxInvestmentUsd',
+        'benefits',
+        'createdAt',
+        'updatedAt',
+        'updatedBy'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.description is string && data.description.size() <= 2000 &&
+             isValidOptionalNonNegativeNumber('subscriptionPriceNgn') &&
+             isValidOptionalNonNegativeNumber('subscriptionPriceUsd') &&
+             data.validityMonths is int && data.validityMonths > 0 && data.validityMonths <= 120 &&
+             isValidOptionalNonNegativeNumber('indicativeMonthlyReturnMin') &&
+             isValidOptionalNonNegativeNumber('indicativeMonthlyReturnMax') &&
+             isValidOptionalString('riskClassification', 0, 100) &&
+             isValidOptionalString('tradingApproach', 0, 200) &&
+             (!('availableDurationsMonths' in data) ||
+              (data.availableDurationsMonths is list && data.availableDurationsMonths.size() <= 24)) &&
+             data.isAvailable is bool &&
+             isValidOptionalNonNegativeNumber('minInvestmentNgn') &&
+             isValidOptionalNonNegativeNumber('maxInvestmentNgn') &&
+             isValidOptionalNonNegativeNumber('minInvestmentUsd') &&
+             isValidOptionalNonNegativeNumber('maxInvestmentUsd') &&
+             (!('benefits' in data) || (data.benefits is list && data.benefits.size() <= 30)) &&
+             isValidOptionalString('updatedBy', 1, 128);
+    }
+
+    function isValidPlatformSettings(data) {
+      let allowedFields = [
+        'paymentProviderConfigured',
+        'ngnEnabled',
+        'usdEnabled',
+        'enabledPaymentMethods',
+        'businessTimezone',
+        'saturdayWindowStartHour',
+        'saturdayWindowStartMinute',
+        'saturdayWindowEndHour',
+        'saturdayWindowEndMinute',
+        'minWithdrawalNgn',
+        'minWithdrawalUsd',
+        'updatedAt',
+        'updatedBy'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+             data.paymentProviderConfigured is bool &&
+             data.ngnEnabled is bool &&
+             data.usdEnabled is bool &&
+             (!('enabledPaymentMethods' in data) ||
+              (data.enabledPaymentMethods is list && data.enabledPaymentMethods.size() <= 20)) &&
+             data.businessTimezone is string &&
+             data.businessTimezone.size() >= 1 &&
+             data.businessTimezone.size() <= 100 &&
+             data.saturdayWindowStartHour is int &&
+             data.saturdayWindowStartHour >= 0 && data.saturdayWindowStartHour <= 23 &&
+             data.saturdayWindowStartMinute is int &&
+             data.saturdayWindowStartMinute >= 0 && data.saturdayWindowStartMinute <= 59 &&
+             data.saturdayWindowEndHour is int &&
+             data.saturdayWindowEndHour >= 0 && data.saturdayWindowEndHour <= 23 &&
+             data.saturdayWindowEndMinute is int &&
+             data.saturdayWindowEndMinute >= 0 && data.saturdayWindowEndMinute <= 59 &&
+             isValidOptionalNonNegativeNumber('minWithdrawalNgn') &&
+             isValidOptionalNonNegativeNumber('minWithdrawalUsd') &&
+             isValidOptionalString('updatedBy', 1, 128);
+    }
+
+    // -------------------------------------------------------------------------
+    // User Profile & KYC
+    // -------------------------------------------------------------------------
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if false;
+      allow update: if isOwner(uid) && isValidUserProfileUpdate();
+      allow delete: if false;
+    }
+
+    match /kyc_records/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Financial Wallets, Ledger, Subscriptions, Investments & Withdrawals
+    // -------------------------------------------------------------------------
+    match /wallets/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    match /wallet_transactions/{id} {
+      allow read: if isDocOwner();
+      allow write: if false;
+    }
+
+    match /subscriptions/{id} {
+      allow read: if isDocOwner();
+      allow write: if false;
+    }
+
+    match /investments/{id} {
+      allow read: if isDocOwner();
+      allow write: if false;
+    }
+
+    match /investor_performance/{id} {
+      allow read: if isDocOwner();
+      allow write: if false;
+    }
+
+    match /withdrawals/{id} {
+      allow read: if isDocOwner();
+      allow write: if false;
+    }
+
+    match /bank_accounts/{id} {
+      allow read: if isDocOwner();
+      allow write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Notifications, Activity Feed & Sessions
+    // -------------------------------------------------------------------------
+    match /notifications/{id} {
+      allow read: if isDocOwner();
+      allow create: if false;
+      allow update: if isDocOwner() && isValidNotificationReadUpdate();
+      allow delete: if false;
+    }
+
+    match /activity_feed/{id} {
+      allow read: if isDocOwner();
+      allow write: if false;
+    }
+
+    match /user_sessions/{id} {
+      allow read: if isDocOwner();
+      allow write: if false;
+    }
+
+    match /security_events/{id} {
+      allow read: if isDocOwner();
+      allow write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Admin-Managed Configurations & Approved Performance
+    // -------------------------------------------------------------------------
+    match /packages/{packageId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() && isValidPackage(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /platform_settings/global {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() && isValidPlatformSettings(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /performance_records/{id} {
+      allow read: if (isAuthenticated() && resource.data.status in ['approved', 'revised']) ||
+                     isInvestmentManager() ||
+                     isAdmin();
+      allow write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Restricted Server-Only & Privileged Collections
+    // -------------------------------------------------------------------------
+    match /otp_challenges/{id} {
+      allow read, write: if false;
+    }
+
+    match /user_security/{uid} {
+      allow read, write: if false;
+    }
+
+    match /audit_logs/{id} {
+      allow read: if isSuperAdmin();
+      allow write: if false;
+    }
+
+    match /commissions/{id} {
+      allow read: if isDeveloperOrAdmin();
+      allow write: if false;
+    }
+  }
+}
