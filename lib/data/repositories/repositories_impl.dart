@@ -1,0 +1,10 @@
+export '../services/firebase_service.dart';
+export 'firebase_auth_repository.dart';
+export 'firebase_investment_repository.dart';
+export 'firebase_notifications_activity_repository.dart';
+export 'firebase_package_subscription_repository.dart';
+export 'firebase_performance_repository.dart';
+export 'firebase_security_kyc_repository.dart';
+export 'firebase_user_repository.dart';
+export 'firebase_wallet_repository.dart';
+export 'firebase_withdrawal_repository.dart';
