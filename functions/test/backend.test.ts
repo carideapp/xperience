@@ -1,4 +1,5 @@
 import * as assert from 'node:assert/strict';
+import * as crypto from 'node:crypto';
 import { describe, it } from 'node:test';
 import { HttpsError } from 'firebase-functions/v2/https';
 
@@ -11,7 +12,7 @@ import {
   verifyHashedSecret,
   verifyTotpCode,
 } from '../src/utils/helpers';
-import { isLiveFlutterwaveKey } from '../src/config/secrets';
+import { isLiveFlutterwaveKey, isLiveFlutterwaveV4Config } from '../src/config/secrets';
 import { verifyFlutterwaveWebhookSignature } from '../src/payments/flutterwave';
 import { sendResendEmail } from '../src/notifications/resend';
 import { sendTermiiSms } from '../src/notifications/termii';
@@ -144,13 +145,25 @@ describe('Saturday Withdrawal Window (Timezone-Aware)', () => {
 });
 
 describe('Live-Only Providers & Security Guards', () => {
-  it('rejects Flutterwave test keys and validates webhook signature', () => {
+  it('rejects Flutterwave test keys and validates v4 HMAC-SHA256 webhook signature', () => {
     assert.equal(isLiveFlutterwaveKey('FLWSECK_TEST-123456-X'), false);
     assert.equal(isLiveFlutterwaveKey('FLWSECK-liveprodkey123-X'), true);
 
-    assert.equal(verifyFlutterwaveWebhookSignature('secret-hash', 'secret-hash'), true);
-    assert.equal(verifyFlutterwaveWebhookSignature('wrong-hash', 'secret-hash'), false);
-    assert.equal(verifyFlutterwaveWebhookSignature(undefined, 'secret-hash'), false);
+    assert.equal(isLiveFlutterwaveV4Config(null, 'secret'), false);
+    assert.equal(isLiveFlutterwaveV4Config('sandbox-id', 'secret'), false);
+    assert.equal(isLiveFlutterwaveV4Config('cb9033c3-7cfd-4cad-97e3-47e908750ab2', 'live_secret'), true);
+
+    const secret = 'webhook-secret-hash';
+    const rawBody = Buffer.from(JSON.stringify({ type: 'charge.completed', data: { reference: 'XFXDEP-1' } }));
+    const validSig = crypto.createHmac('sha256', secret).update(rawBody).digest('base64');
+
+    assert.equal(verifyFlutterwaveWebhookSignature(rawBody, validSig, secret), true);
+    assert.equal(
+      verifyFlutterwaveWebhookSignature(Buffer.from('{"tampered":true}'), validSig, secret),
+      false
+    );
+    assert.equal(verifyFlutterwaveWebhookSignature(rawBody, validSig, 'wrong-secret'), false);
+    assert.equal(verifyFlutterwaveWebhookSignature(rawBody, undefined, secret), false);
   });
 
   it('throws failed-precondition when Resend secrets are missing', async () => {

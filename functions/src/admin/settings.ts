@@ -2,16 +2,24 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { db, Timestamp } from '../config/firebase';
 import {
   getSecretValue,
-  isLiveFlutterwaveKey,
+  isLiveFlutterwaveV4Config,
   resendApiKey,
   resendFromEmail,
   termiiApiKey,
   termiiSenderId,
 } from '../config/secrets';
+import {
+  flwClientId,
+  flwClientSecret,
+  flwEncryptionKey,
+  flwWebhookHash,
+} from '../config/flwSecrets';
 import { requireAdminPermission, toIso, writeAdminAuditLog } from './rbac';
 
 export function buildNonSecretProviderStatus(env: {
-  flwSecret: string | null;
+  flwClientId: string | null;
+  flwClientSecret: string | null;
+  flwEncryptionKey: string | null;
   flwHash: string | null;
   resendKey: string | null;
   resendFrom: string | null;
@@ -19,7 +27,9 @@ export function buildNonSecretProviderStatus(env: {
   termiiSender: string | null;
 }) {
   return {
-    flutterwaveConfigured: Boolean(env.flwSecret && isLiveFlutterwaveKey(env.flwSecret)),
+    flutterwaveConfigured: Boolean(
+      isLiveFlutterwaveV4Config(env.flwClientId, env.flwClientSecret) && env.flwEncryptionKey
+    ),
     flutterwaveWebhookConfigured: Boolean(env.flwHash),
     resendConfigured: Boolean(env.resendKey && env.resendFrom),
     resendFromEmail: env.resendFrom ?? null,
@@ -166,6 +176,10 @@ export const adminSavePlatformSettings = onCall(async (request) => {
 export const adminGetProviderStatus = onCall(
   {
     secrets: [
+      flwClientId,
+      flwClientSecret,
+      flwEncryptionKey,
+      flwWebhookHash,
       resendApiKey,
       resendFromEmail,
       termiiApiKey,
@@ -176,8 +190,10 @@ export const adminGetProviderStatus = onCall(
     requireAdminPermission(request, 'view_provider_status');
 
     return buildNonSecretProviderStatus({
-      flwSecret: process.env.FLW_SECRET_KEY ?? null,
-      flwHash: process.env.FLW_WEBHOOK_HASH ?? null,
+      flwClientId: getSecretValue(flwClientId, 'FLW_CLIENT_ID'),
+      flwClientSecret: getSecretValue(flwClientSecret, 'FLW_CLIENT_SECRET'),
+      flwEncryptionKey: getSecretValue(flwEncryptionKey, 'FLW_ENCRYPTION_KEY'),
+      flwHash: getSecretValue(flwWebhookHash, 'FLW_WEBHOOK_HASH'),
       resendKey: getSecretValue(resendApiKey, 'RESEND_API_KEY'),
       resendFrom: getSecretValue(resendFromEmail, 'RESEND_FROM_EMAIL'),
       termiiKey: getSecretValue(termiiApiKey, 'TERMII_API_KEY'),

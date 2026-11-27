@@ -3,11 +3,16 @@ import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { db, FieldValue, Timestamp } from '../config/firebase';
 import {
   getSecretValue,
-  isLiveFlutterwaveKey,
+  isLiveFlutterwaveV4Config,
   resendApiKey,
   resendFromEmail,
 } from '../config/secrets';
-import { flwSecretKey, flwWebhookHash } from '../config/flwSecrets';
+import {
+  flwClientId,
+  flwClientSecret,
+  flwEncryptionKey,
+  flwWebhookHash,
+} from '../config/flwSecrets';
 import {
   addMonthsExact,
   CurrencyCode,
@@ -21,14 +26,70 @@ import {
 } from '../utils/helpers';
 import { buildTransactionalEmailHtml, sendResendEmailSafe } from '../notifications/resend';
 
-const FLW_BASE_URL = 'https://api.flutterwave.com/v3';
+const FLW_TOKEN_URL =
+  'https://idp.flutterwave.com/realms/flutterwave/protocol/openid-connect/token';
+const FLW_BASE_URL = 'https://f4bexperience.flutterwave.com';
 
-function requireLiveFlwSecret(): string {
-  const key = getSecretValue(flwSecretKey, 'FLW_SECRET_KEY');
-  if (!key || !isLiveFlutterwaveKey(key)) {
+let cachedToken: { token: string; expiresAtMs: number; clientId: string } | null = null;
+
+function requireLiveFlwCredentials(): { clientId: string; clientSecret: string } {
+  const clientId = getSecretValue(flwClientId, 'FLW_CLIENT_ID');
+  const clientSecret = getSecretValue(flwClientSecret, 'FLW_CLIENT_SECRET');
+  if (!isLiveFlutterwaveV4Config(clientId, clientSecret)) {
     throw new HttpsError('failed-precondition', 'Payment service is not configured yet.');
   }
-  return key;
+  return { clientId: clientId!, clientSecret: clientSecret! };
+}
+
+export async function getFlutterwaveAccessToken(
+  clientId: string,
+  clientSecret: string
+): Promise<string> {
+  const now = Date.now();
+  if (cachedToken && cachedToken.clientId === clientId && cachedToken.expiresAtMs - 60_000 > now) {
+    return cachedToken.token;
+  }
+
+  const body = new URLSearchParams({
+    client_id: clientId,
+    client_secret: clientSecret,
+    grant_type: 'client_credentials',
+  });
+
+  const response = await fetch(FLW_TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+  });
+
+  const json = (await response.json().catch(() => ({}))) as {
+    access_token?: string;
+    expires_in?: number;
+  };
+  if (!response.ok || !json.access_token) {
+    console.error('Flutterwave OAuth token error:', response.status);
+    throw new HttpsError('internal', 'Unable to authenticate with payment provider.');
+  }
+
+  const expiresInSec = typeof json.expires_in === 'number' ? json.expires_in : 600;
+  cachedToken = {
+    token: json.access_token,
+    expiresAtMs: now + expiresInSec * 1000,
+    clientId,
+  };
+  return json.access_token;
+}
+
+function buildFlwHeaders(accessToken: string, idempotencyKey?: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${accessToken}`,
+    'Content-Type': 'application/json',
+    'X-Trace-Id': crypto.randomUUID(),
+  };
+  if (idempotencyKey) {
+    headers['X-Idempotency-Key'] = idempotencyKey;
+  }
+  return headers;
 }
 
 async function assertPaymentPlatformEnabled(currency: CurrencyCode): Promise<void> {
@@ -49,27 +110,45 @@ async function assertPaymentPlatformEnabled(currency: CurrencyCode): Promise<voi
 }
 
 interface FlwInitResponse {
-  status: string;
-  message?: string;
-  data?: { link?: string };
-}
-
-interface FlwVerifyResponse {
-  status: string;
+  status?: string;
   message?: string;
   data?: {
-    id?: number;
-    tx_ref?: string;
-    flw_ref?: string;
-    amount?: number;
-    currency?: string;
-    status?: string;
-    payment_type?: string;
+    id?: string | number;
+    link?: string;
+    checkout_url?: string;
+    next_action?: {
+      type?: string;
+      redirect_url?: { url?: string };
+    };
   };
 }
 
+export interface FlwVerifyData {
+  id?: string | number;
+  tx_ref?: string;
+  reference?: string;
+  flw_ref?: string;
+  amount?: number;
+  currency?: string;
+  status?: string;
+  payment_type?: string;
+  payment_method?: { type?: string };
+}
+
+interface FlwVerifySingleResponse {
+  status?: string;
+  message?: string;
+  data?: FlwVerifyData;
+}
+
+interface FlwVerifyListResponse {
+  status?: string;
+  message?: string;
+  data?: FlwVerifyData[];
+}
+
 export async function createFlutterwaveCheckout(params: {
-  secretKey: string;
+  accessToken: string;
   txRef: string;
   amount: number;
   currency: CurrencyCode;
@@ -80,14 +159,11 @@ export async function createFlutterwaveCheckout(params: {
   description: string;
   meta: Record<string, unknown>;
 }): Promise<string> {
-  const response = await fetch(`${FLW_BASE_URL}/payments`, {
+  const response = await fetch(`${FLW_BASE_URL}/orchestration/direct-orders`, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${params.secretKey}`,
-      'Content-Type': 'application/json',
-    },
+    headers: buildFlwHeaders(params.accessToken, params.txRef),
     body: JSON.stringify({
-      tx_ref: params.txRef,
+      reference: params.txRef,
       amount: params.amount,
       currency: params.currency,
       redirect_url: params.redirectUrl,
@@ -95,7 +171,7 @@ export async function createFlutterwaveCheckout(params: {
       customer: {
         email: params.customer.email,
         name: params.customer.name,
-        phonenumber: params.customer.phoneNumber ?? '',
+        phone_number: params.customer.phoneNumber ?? '',
       },
       customizations: {
         title: params.title,
@@ -106,46 +182,65 @@ export async function createFlutterwaveCheckout(params: {
   });
 
   const json = (await response.json().catch(() => ({}))) as FlwInitResponse;
-  if (!response.ok || json.status !== 'success' || !json.data?.link) {
-    console.error('Flutterwave init error:', response.status, json);
+  const link =
+    json.data?.link ??
+    json.data?.checkout_url ??
+    json.data?.next_action?.redirect_url?.url;
+
+  if (!response.ok || !link) {
+    console.error('Flutterwave v4 checkout init error:', response.status, json.message ?? '');
     throw new HttpsError('internal', 'Unable to initiate payment with provider.');
   }
-  return json.data.link;
+  return link;
 }
 
 export async function verifyFlutterwaveByReference(
-  secretKey: string,
-  txRef: string
-): Promise<FlwVerifyResponse['data'] | null> {
-  const url = `${FLW_BASE_URL}/transactions/verify_by_reference?tx_ref=${encodeURIComponent(txRef)}`;
-  const response = await fetch(url, {
+  accessToken: string,
+  txRef: string,
+  chargeId?: string
+): Promise<FlwVerifyData | null> {
+  if (chargeId) {
+    const byIdUrl = `${FLW_BASE_URL}/charges/${encodeURIComponent(chargeId)}`;
+    const byIdResp = await fetch(byIdUrl, {
+      method: 'GET',
+      headers: buildFlwHeaders(accessToken),
+    });
+    const byIdJson = (await byIdResp.json().catch(() => ({}))) as FlwVerifySingleResponse;
+    if (byIdResp.ok && byIdJson.data) {
+      return byIdJson.data;
+    }
+  }
+
+  const listUrl = `${FLW_BASE_URL}/charges?reference=${encodeURIComponent(txRef)}&size=10`;
+  const response = await fetch(listUrl, {
     method: 'GET',
-    headers: {
-      Authorization: `Bearer ${secretKey}`,
-      'Content-Type': 'application/json',
-    },
+    headers: buildFlwHeaders(accessToken),
   });
-  const json = (await response.json().catch(() => ({}))) as FlwVerifyResponse;
-  if (!response.ok || json.status !== 'success' || !json.data) {
+  const json = (await response.json().catch(() => ({}))) as FlwVerifyListResponse;
+  if (!response.ok || !Array.isArray(json.data)) {
     return null;
   }
-  return json.data;
+  const match = json.data.find(
+    (item) => item.reference === txRef || item.tx_ref === txRef
+  );
+  return match ?? null;
 }
 
 export async function resolveBankAccountWithFlutterwave(params: {
   bankCode: string;
   accountNumber: string;
 }): Promise<string> {
-  const secretKey = requireLiveFlwSecret();
-  const response = await fetch(`${FLW_BASE_URL}/accounts/resolve`, {
+  const { clientId, clientSecret } = requireLiveFlwCredentials();
+  const accessToken = await getFlutterwaveAccessToken(clientId, clientSecret);
+  const response = await fetch(`${FLW_BASE_URL}/banks/account-resolve`, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${secretKey}`,
-      'Content-Type': 'application/json',
-    },
+    headers: buildFlwHeaders(accessToken),
     body: JSON.stringify({
-      account_number: params.accountNumber,
-      account_bank: params.bankCode,
+      account: {
+        code: params.bankCode,
+        number: params.accountNumber,
+      },
+      currency: 'NGN',
     }),
   });
   const json = (await response.json().catch(() => ({}))) as {
@@ -153,7 +248,7 @@ export async function resolveBankAccountWithFlutterwave(params: {
     message?: string;
     data?: { account_name?: string };
   };
-  if (!response.ok || json.status !== 'success' || !json.data?.account_name) {
+  if (!response.ok || !json.data?.account_name) {
     throw new HttpsError(
       'invalid-argument',
       json.message || 'Could not verify bank account details.'
@@ -163,19 +258,24 @@ export async function resolveBankAccountWithFlutterwave(params: {
 }
 
 export function verifyFlutterwaveWebhookSignature(
-  headerHash: string | undefined,
+  rawBody: Buffer | string,
+  signatureHeader: string | undefined,
   configuredHash: string | null
 ): boolean {
-  if (!headerHash || !configuredHash) return false;
-  const a = Buffer.from(headerHash.trim());
-  const b = Buffer.from(configuredHash.trim());
+  if (!signatureHeader || !configuredHash) return false;
+  const expected = crypto
+    .createHmac('sha256', configuredHash.trim())
+    .update(rawBody)
+    .digest('base64');
+  const a = Buffer.from(signatureHeader.trim());
+  const b = Buffer.from(expected);
   if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
 }
 
 export async function settleVerifiedTransaction(params: {
   txRef: string;
-  verifiedData: NonNullable<FlwVerifyResponse['data']>;
+  verifiedData: FlwVerifyData;
 }): Promise<{
   alreadyProcessed: boolean;
   status: 'successful' | 'failed';
@@ -213,18 +313,19 @@ export async function settleVerifiedTransaction(params: {
     }
 
     const paidStatus = String(v.status ?? '').toLowerCase();
+    const isPaid = paidStatus === 'succeeded' || paidStatus === 'successful';
     const paidCurrency = String(v.currency ?? '').toUpperCase();
     const paidAmount = Number(v.amount ?? 0);
 
     if (
-      paidStatus !== 'successful' ||
+      !isPaid ||
       paidCurrency !== expectedCurrency ||
       paidAmount + 0.001 < expectedAmount
     ) {
       trx.update(txRefDoc, {
-        status: paidStatus === 'cancelled' ? 'cancelled' : 'failed',
+        status: paidStatus === 'cancelled' || paidStatus === 'voided' ? 'cancelled' : 'failed',
         flwTransactionId: v.id ?? null,
-        flwRef: v.flw_ref ?? null,
+        flwRef: v.flw_ref ?? v.reference ?? null,
         updatedAt: Timestamp.now(),
       });
       return {
@@ -246,8 +347,8 @@ export async function settleVerifiedTransaction(params: {
     trx.update(txRefDoc, {
       status: 'successful',
       flwTransactionId: v.id ?? null,
-      flwRef: v.flw_ref ?? null,
-      paymentMethod: v.payment_type ?? txData.paymentMethod ?? null,
+      flwRef: v.flw_ref ?? v.reference ?? null,
+      paymentMethod: v.payment_method?.type ?? v.payment_type ?? txData.paymentMethod ?? null,
       verifiedAt: nowTs,
       updatedAt: nowTs,
     });
@@ -436,7 +537,7 @@ export async function settleVerifiedTransaction(params: {
 }
 
 export const initiateSubscriptionPayment = onCall(
-  { secrets: [flwSecretKey] },
+  { secrets: [flwClientId, flwClientSecret, flwEncryptionKey] },
   async (request) => {
     const uid = requireAuth(request);
     const data = (request.data ?? {}) as {
@@ -452,8 +553,9 @@ export const initiateSubscriptionPayment = onCall(
     }
     const currency = normalizeCurrency(data.currency);
 
-    const secretKey = requireLiveFlwSecret();
+    const { clientId, clientSecret } = requireLiveFlwCredentials();
     await assertPaymentPlatformEnabled(currency);
+    const accessToken = await getFlutterwaveAccessToken(clientId, clientSecret);
 
     const [pkgSnap, userSnap] = await Promise.all([
       db.collection('packages').doc(packageId).get(),
@@ -500,7 +602,7 @@ export const initiateSubscriptionPayment = onCall(
     });
 
     const paymentUrl = await createFlutterwaveCheckout({
-      secretKey,
+      accessToken,
       txRef,
       amount: roundMoney(price),
       currency,
@@ -526,7 +628,7 @@ export const initiateSubscriptionPayment = onCall(
 );
 
 export const initiateDepositPayment = onCall(
-  { secrets: [flwSecretKey] },
+  { secrets: [flwClientId, flwClientSecret, flwEncryptionKey] },
   async (request) => {
     const uid = requireAuth(request);
     const data = (request.data ?? {}) as {
@@ -542,8 +644,9 @@ export const initiateDepositPayment = onCall(
       throw new HttpsError('invalid-argument', 'Deposit amount must be greater than zero.');
     }
 
-    const secretKey = requireLiveFlwSecret();
+    const { clientId, clientSecret } = requireLiveFlwCredentials();
     await assertPaymentPlatformEnabled(currency);
+    const accessToken = await getFlutterwaveAccessToken(clientId, clientSecret);
 
     const userSnap = await db.collection('users').doc(uid).get();
     const user = userSnap.data();
@@ -570,7 +673,7 @@ export const initiateDepositPayment = onCall(
     });
 
     const paymentUrl = await createFlutterwaveCheckout({
-      secretKey,
+      accessToken,
       txRef,
       amount: roundMoney(amount),
       currency,
@@ -594,7 +697,7 @@ export const initiateDepositPayment = onCall(
 );
 
 export const verifyPaymentStatus = onCall(
-  { secrets: [flwSecretKey, resendApiKey, resendFromEmail] },
+  { secrets: [flwClientId, flwClientSecret, resendApiKey, resendFromEmail] },
   async (request) => {
     const uid = requireAuth(request);
     const data = (request.data ?? {}) as { reference?: string };
@@ -603,7 +706,7 @@ export const verifyPaymentStatus = onCall(
       throw new HttpsError('invalid-argument', 'Payment reference is required.');
     }
 
-    const secretKey = requireLiveFlwSecret();
+    const { clientId, clientSecret } = requireLiveFlwCredentials();
     const txSnap = await db.collection('wallet_transactions').doc(reference).get();
     if (!txSnap.exists) {
       throw new HttpsError('not-found', 'Transaction not found.');
@@ -616,7 +719,8 @@ export const verifyPaymentStatus = onCall(
       return { status: 'successful', reference, type: txSnap.data()!.type };
     }
 
-    const verified = await verifyFlutterwaveByReference(secretKey, reference);
+    const accessToken = await getFlutterwaveAccessToken(clientId, clientSecret);
+    const verified = await verifyFlutterwaveByReference(accessToken, reference);
     if (!verified) {
       return { status: String(txSnap.data()!.status ?? 'pending'), reference, type: txSnap.data()!.type };
     }
@@ -627,7 +731,16 @@ export const verifyPaymentStatus = onCall(
 );
 
 export const flutterwaveWebhook = onRequest(
-  { secrets: [flwSecretKey, flwWebhookHash, resendApiKey, resendFromEmail] },
+  {
+    secrets: [
+      flwClientId,
+      flwClientSecret,
+      flwEncryptionKey,
+      flwWebhookHash,
+      resendApiKey,
+      resendFromEmail,
+    ],
+  },
   async (req, res) => {
     if (req.method !== 'POST') {
       res.status(405).send('Method Not Allowed');
@@ -635,31 +748,36 @@ export const flutterwaveWebhook = onRequest(
     }
 
     const configuredHash = getSecretValue(flwWebhookHash, 'FLW_WEBHOOK_HASH');
-    const secretKey = getSecretValue(flwSecretKey, 'FLW_SECRET_KEY');
+    const clientId = getSecretValue(flwClientId, 'FLW_CLIENT_ID');
+    const clientSecret = getSecretValue(flwClientSecret, 'FLW_CLIENT_SECRET');
 
-    if (!configuredHash || !secretKey || !isLiveFlutterwaveKey(secretKey)) {
+    if (!configuredHash || !isLiveFlutterwaveV4Config(clientId, clientSecret)) {
       res.status(503).json({ error: 'Payment service is not configured yet.' });
       return;
     }
 
-    const headerHash = req.header('verif-hash');
-    if (!verifyFlutterwaveWebhookSignature(headerHash, configuredHash)) {
+    const signatureHeader = req.header('flutterwave-signature');
+    const rawBody = req.rawBody ?? Buffer.from(JSON.stringify(req.body ?? {}));
+    if (!verifyFlutterwaveWebhookSignature(rawBody, signatureHeader, configuredHash)) {
       res.status(401).json({ error: 'Invalid webhook signature.' });
       return;
     }
 
     const payload = req.body as {
+      type?: string;
       event?: string;
-      data?: { tx_ref?: string; id?: number };
+      data?: { id?: string | number; reference?: string; tx_ref?: string };
     };
-    const txRef = payload?.data?.tx_ref;
+    const txRef = payload?.data?.reference ?? payload?.data?.tx_ref;
     if (!txRef) {
       res.status(200).json({ received: true });
       return;
     }
 
     try {
-      const verified = await verifyFlutterwaveByReference(secretKey, txRef);
+      const accessToken = await getFlutterwaveAccessToken(clientId!, clientSecret!);
+      const chargeId = payload?.data?.id ? String(payload.data.id) : undefined;
+      const verified = await verifyFlutterwaveByReference(accessToken, txRef, chargeId);
       if (verified) {
         await settleVerifiedTransaction({ txRef, verifiedData: verified });
       }

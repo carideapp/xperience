@@ -30,3 +30,23 @@ export function isLiveFlutterwaveKey(key: string): boolean {
   }
   return key.length > 0;
 }
+
+export function isLiveFlutterwaveV4Config(
+  clientId: string | null | undefined,
+  clientSecret: string | null | undefined
+): boolean {
+  const id = clientId?.trim() ?? '';
+  const secret = clientSecret?.trim() ?? '';
+  if (!id || !secret) {
+    return false;
+  }
+  const combined = `${id} ${secret}`;
+  if (
+    combined.includes('_TEST-') ||
+    combined.includes('FLWSECK_TEST') ||
+    combined.toLowerCase().includes('sandbox')
+  ) {
+    return false;
+  }
+  return true;
+}

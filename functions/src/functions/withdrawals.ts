@@ -1,6 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { db, FieldValue, Timestamp } from '../config/firebase';
 import { resendApiKey, resendFromEmail } from '../config/secrets';
+import { flwClientId, flwClientSecret } from '../config/flwSecrets';
 import {
   CurrencyCode,
   evaluateSaturdayWindow,
@@ -287,6 +288,7 @@ export const requestWithdrawal = onCall(
 );
 
 export const manageBankAccount = onCall(
+  { secrets: [flwClientId, flwClientSecret] },
   async (request) => {
     const uid = requireAuth(request);
     const data = (request.data ?? {}) as {
