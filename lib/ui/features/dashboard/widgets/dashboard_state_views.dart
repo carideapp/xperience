@@ -60,33 +60,34 @@ class DashboardStateScaffoldView extends StatelessWidget {
     VoidCallback? onReturnHome,
   }) {
     return switch (error.kind) {
-      AppErrorKind.network || AppErrorKind.timeout => DashboardStateScaffoldView(
-          headline: 'You’re offline',
-          message:
-              'Your funds are unchanged. Connect to the internet to refresh your account.',
-          primaryLabel: 'Try again',
-          onPrimaryPressed: onRetry,
-          secondaryLabel: onReturnHome != null ? 'Return to home' : null,
-          onSecondaryPressed: onReturnHome,
-        ),
+      AppErrorKind.network ||
+      AppErrorKind.timeout => DashboardStateScaffoldView(
+        headline: 'You’re offline',
+        message:
+            'Your funds are unchanged. Connect to the internet to refresh your account.',
+        primaryLabel: 'Try again',
+        onPrimaryPressed: onRetry,
+        secondaryLabel: onReturnHome != null ? 'Return to home' : null,
+        onSecondaryPressed: onReturnHome,
+      ),
       AppErrorKind.permissionDenied => DashboardStateScaffoldView(
-          headline: 'Account access restricted',
-          message:
-              'Contact support to review your account. Eligible withdrawal access is retained.',
-          primaryLabel: 'View wallet',
-          onPrimaryPressed: onViewWallet ?? onRetry,
-          secondaryLabel: onReturnHome != null ? 'Return to home' : null,
-          onSecondaryPressed: onReturnHome,
-        ),
+        headline: 'Account access restricted',
+        message:
+            'Contact support to review your account. Eligible withdrawal access is retained.',
+        primaryLabel: 'View wallet',
+        onPrimaryPressed: onViewWallet ?? onRetry,
+        secondaryLabel: onReturnHome != null ? 'Return to home' : null,
+        onSecondaryPressed: onReturnHome,
+      ),
       _ => DashboardStateScaffoldView(
-          headline: 'We couldn’t load your overview',
-          message:
-              'This service is temporarily unavailable. Your financial records remain safe.',
-          primaryLabel: 'Retry',
-          onPrimaryPressed: onRetry,
-          secondaryLabel: onReturnHome != null ? 'Return to home' : null,
-          onSecondaryPressed: onReturnHome,
-        ),
+        headline: 'We couldn’t load your overview',
+        message:
+            'This service is temporarily unavailable. Your financial records remain safe.',
+        primaryLabel: 'Retry',
+        onPrimaryPressed: onRetry,
+        secondaryLabel: onReturnHome != null ? 'Return to home' : null,
+        onSecondaryPressed: onReturnHome,
+      ),
     };
   }
 
@@ -112,24 +113,18 @@ class DashboardStateScaffoldView extends StatelessWidget {
           const SizedBox(height: AppSpacing.xl),
           Text(headline, style: typography.pageTitle),
           const SizedBox(height: AppSpacing.lg),
-          XfxBanner(
-            message: message,
-            variant: XfxBannerVariant.neutral,
-          ),
+          XfxBanner(message: message, variant: XfxBannerVariant.neutral),
           if (isLoading) ...[
             const SizedBox(height: AppSpacing.lg),
             Center(
               child: CircularProgressIndicator(
-                strokeWidth: 2.5,
+                strokeWidth: AppSpacing.spinnerStrokeWidth,
                 valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
               ),
             ),
           ],
           const SizedBox(height: AppSpacing.xl),
-          XfxButton(
-            label: primaryLabel,
-            onPressed: onPrimaryPressed,
-          ),
+          XfxButton(label: primaryLabel, onPressed: onPrimaryPressed),
           if (secondaryLabel != null && onSecondaryPressed != null) ...[
             const SizedBox(height: AppSpacing.md),
             XfxButton(

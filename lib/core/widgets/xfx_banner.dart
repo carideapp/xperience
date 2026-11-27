@@ -62,10 +62,7 @@ class XfxBanner extends StatelessWidget {
                 if (title != null) ...[
                   Text(
                     title!,
-                    style: typography.cardTitle.copyWith(
-                      fontSize: 14,
-                      color: fg,
-                    ),
+                    style: typography.bannerTitle.copyWith(color: fg),
                   ),
                   const SizedBox(height: AppSpacing.xxs),
                 ],

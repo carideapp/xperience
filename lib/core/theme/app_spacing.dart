@@ -37,6 +37,9 @@ abstract final class AppSpacing {
   static const double borderHairline = 1;
   static const double borderFocused = 1.5;
 
+  // Elevation
+  static const double elevationNone = 0;
+
   // Component dimensions
   static const double buttonHeight = 52;
   static const double buttonHeightCompact = 44;
@@ -52,7 +55,12 @@ abstract final class AppSpacing {
   static const double navBarHeight = 64;
   static const double sheetHandleWidth = 36;
   static const double sheetHandleHeight = 4;
+  static const double sheetListMaxHeight = 280;
   static const double chartHeight = 160;
+  static const double chartLineWidth = 2.5;
+  static const double chartAxisReservedWidth = 40;
+  static const double spinnerStrokeWidth = 2.5;
+  static const double spinnerStrokeWidthCompact = 2.0;
   static const double otpBoxSize = 48;
 
   // Responsive breakpoints

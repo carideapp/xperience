@@ -51,10 +51,11 @@ class _CreateInvestmentFlowScreenState
     // Gate: if subscription is missing/expired and we're not on an outcome screen
     final isOutcomeStep =
         vm.createStep == CreateInvestmentStep.pendingAllocation ||
-            vm.createStep == CreateInvestmentStep.allocationConfirmed ||
-            vm.createStep == CreateInvestmentStep.allocationFailed;
+        vm.createStep == CreateInvestmentStep.allocationConfirmed ||
+        vm.createStep == CreateInvestmentStep.allocationFailed;
 
-    if (!isOutcomeStep && (sub == null || !sub.isActive || sub.remainingFullMonths <= 0)) {
+    if (!isOutcomeStep &&
+        (sub == null || !sub.isActive || sub.remainingFullMonths <= 0)) {
       return XfxScaffold(
         appBar: XfxAppBar(
           title: 'Investment',
@@ -96,7 +97,9 @@ class _CreateInvestmentFlowScreenState
     final title = switch (vm.createStep) {
       CreateInvestmentStep.packageSelection => 'Select package',
       CreateInvestmentStep.amountEntry =>
-        vm.amountValidationError != null ? 'Check investment amount' : 'Investment amount',
+        vm.amountValidationError != null
+            ? 'Check investment amount'
+            : 'Investment amount',
       CreateInvestmentStep.durationSelection => 'Choose duration',
       CreateInvestmentStep.review => 'Review investment',
       CreateInvestmentStep.confirm => 'Confirm investment',
@@ -106,36 +109,36 @@ class _CreateInvestmentFlowScreenState
     };
 
     return XfxScaffold(
-      appBar: XfxAppBar(
-        title: title,
-        onBack: () => _handleBack(context, vm),
-      ),
+      appBar: XfxAppBar(title: title, onBack: () => _handleBack(context, vm)),
       body: ListView(
         padding: AppSpacing.screenPadding,
         children: [
           switch (vm.createStep) {
             CreateInvestmentStep.packageSelection => _PackageSelectionStep(
-                vm: vm,
-                onExplorePackage: widget.onNavigateToSubscription,
-              ),
+              vm: vm,
+              onExplorePackage: widget.onNavigateToSubscription,
+            ),
             CreateInvestmentStep.amountEntry => _AmountEntryStep(
-                vm: vm,
-                controller: _amountController,
-                onAddFunds: widget.onNavigateToWalletDeposit,
-              ),
-            CreateInvestmentStep.durationSelection =>
-              _DurationSelectionStep(vm: vm),
+              vm: vm,
+              controller: _amountController,
+              onAddFunds: widget.onNavigateToWalletDeposit,
+            ),
+            CreateInvestmentStep.durationSelection => _DurationSelectionStep(
+              vm: vm,
+            ),
             CreateInvestmentStep.review => _ReviewInvestmentStep(vm: vm),
             CreateInvestmentStep.confirm => _ConfirmInvestmentStep(vm: vm),
-            CreateInvestmentStep.pendingAllocation =>
-              _PendingAllocationStep(vm: vm),
+            CreateInvestmentStep.pendingAllocation => _PendingAllocationStep(
+              vm: vm,
+            ),
             CreateInvestmentStep.allocationConfirmed =>
               _AllocationConfirmedStep(
                 vm: vm,
                 onViewInvestment: widget.onOpenDetails,
               ),
-            CreateInvestmentStep.allocationFailed =>
-              _AllocationFailedStep(vm: vm),
+            CreateInvestmentStep.allocationFailed => _AllocationFailedStep(
+              vm: vm,
+            ),
           },
         ],
       ),
@@ -173,20 +176,14 @@ class _StepIndicator extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Text(
         'Step $step of 5',
-        style: typography.bodyMuted.copyWith(
-          color: colors.primary,
-          fontWeight: FontWeight.w500,
-        ),
+        style: typography.tabLabel.copyWith(color: colors.primary),
       ),
     );
   }
 }
 
 class _PackageSelectionStep extends StatelessWidget {
-  const _PackageSelectionStep({
-    required this.vm,
-    this.onExplorePackage,
-  });
+  const _PackageSelectionStep({required this.vm, this.onExplorePackage});
 
   final InvestmentsViewModel vm;
   final VoidCallback? onExplorePackage;
@@ -207,8 +204,7 @@ class _PackageSelectionStep extends StatelessWidget {
       );
     }
 
-    final otherPackages =
-        packages.where((p) => p.id != sub.packageId).toList();
+    final otherPackages = packages.where((p) => p.id != sub.packageId).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -306,8 +302,9 @@ class _AmountEntryStep extends StatelessWidget {
           ),
           if (sub != null &&
               vm.selectedPackage != null &&
-              vm.selectedPackage!.availableDurationsMonths
-                  .any((d) => !vm.isDurationAllowed(d))) ...[
+              vm.selectedPackage!.availableDurationsMonths.any(
+                (d) => !vm.isDurationAllowed(d),
+              )) ...[
             const SizedBox(height: AppSpacing.md),
             XfxBanner(
               variant: XfxBannerVariant.neutral,
@@ -543,7 +540,8 @@ class _ConfirmInvestmentStep extends StatelessWidget {
         const SizedBox(height: AppSpacing.md),
         XfxKeyValueRow(
           label: 'Package and term',
-          value: '${pkg.name} · $duration ${duration == 1 ? 'month' : 'months'}',
+          value:
+              '${pkg.name} · $duration ${duration == 1 ? 'month' : 'months'}',
         ),
         XfxKeyValueRow(
           label: 'Maturity',
@@ -612,10 +610,7 @@ class _PendingAllocationStep extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Allocation is being confirmed',
-          style: typography.sectionTitle,
-        ),
+        Text('Allocation is being confirmed', style: typography.sectionTitle),
         const SizedBox(height: AppSpacing.sm),
         Text(
           'Your $formattedAmount allocation is being checked. It is not yet an active investment. Do not submit the same request again.',
@@ -635,10 +630,7 @@ class _PendingAllocationStep extends StatelessWidget {
 }
 
 class _AllocationConfirmedStep extends StatelessWidget {
-  const _AllocationConfirmedStep({
-    required this.vm,
-    this.onViewInvestment,
-  });
+  const _AllocationConfirmedStep({required this.vm, this.onViewInvestment});
 
   final InvestmentsViewModel vm;
   final void Function(InvestmentRecord investment)? onViewInvestment;
@@ -715,8 +707,8 @@ class _AllocationFailedStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final typography = context.typography;
     final err = vm.submissionError;
-    final isTimeoutOrNetwork = err?.kind == AppErrorKind.network ||
-        err?.kind == AppErrorKind.timeout;
+    final isTimeoutOrNetwork =
+        err?.kind == AppErrorKind.network || err?.kind == AppErrorKind.timeout;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -751,8 +743,7 @@ class _AllocationFailedStep extends StatelessWidget {
         ] else ...[
           XfxButton(
             label: 'Review amount',
-            onPressed: () =>
-                vm.setCreateStep(CreateInvestmentStep.amountEntry),
+            onPressed: () => vm.setCreateStep(CreateInvestmentStep.amountEntry),
           ),
           const SizedBox(height: AppSpacing.sm),
           XfxButton(

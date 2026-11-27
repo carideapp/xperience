@@ -145,10 +145,7 @@ class AccountSettingsScreen extends StatelessWidget {
 }
 
 class NotificationPreferencesScreen extends StatefulWidget {
-  const NotificationPreferencesScreen({
-    super.key,
-    required this.viewModel,
-  });
+  const NotificationPreferencesScreen({super.key, required this.viewModel});
 
   final NotificationsProfileViewModel viewModel;
 
@@ -168,7 +165,8 @@ class _NotificationPreferencesScreenState
   @override
   void initState() {
     super.initState();
-    final prefs = widget.viewModel.profile?.notificationPreferences ??
+    final prefs =
+        widget.viewModel.profile?.notificationPreferences ??
         const NotificationPreferences();
     _pushEnabled = prefs.pushEnabled;
     _emailEnabled = prefs.emailEnabled;
@@ -289,10 +287,7 @@ class _NotificationPreferencesScreenState
 }
 
 class LanguagePreferencesScreen extends StatefulWidget {
-  const LanguagePreferencesScreen({
-    super.key,
-    required this.viewModel,
-  });
+  const LanguagePreferencesScreen({super.key, required this.viewModel});
 
   final NotificationsProfileViewModel viewModel;
 
@@ -390,10 +385,7 @@ class _LanguagePreferencesScreenState extends State<LanguagePreferencesScreen> {
 }
 
 class PrivacySettingsScreen extends StatefulWidget {
-  const PrivacySettingsScreen({
-    super.key,
-    required this.viewModel,
-  });
+  const PrivacySettingsScreen({super.key, required this.viewModel});
 
   final NotificationsProfileViewModel viewModel;
 
@@ -411,11 +403,12 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
     super.initState();
     _marketingEnabled =
         widget.viewModel.profile?.notificationPreferences.marketingEnabled ??
-            false;
+        false;
   }
 
   Future<void> _save() async {
-    final current = widget.viewModel.profile?.notificationPreferences ??
+    final current =
+        widget.viewModel.profile?.notificationPreferences ??
         const NotificationPreferences();
     final ok = await widget.viewModel.updateNotificationPreferences(
       NotificationPreferences(
@@ -445,10 +438,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
             children: [
               Text('Privacy settings', style: typography.pageTitle),
               const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Control optional data use.',
-                style: typography.bodyMuted,
-              ),
+              Text('Control optional data use.', style: typography.bodyMuted),
               const SizedBox(height: AppSpacing.lg),
               XfxCard(
                 child: Column(
@@ -533,18 +523,16 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
 enum LegalDocumentKind { terms, privacy, risk }
 
 class LegalDocumentScreen extends StatelessWidget {
-  const LegalDocumentScreen._({
-    required this.kind,
-  });
+  const LegalDocumentScreen._({required this.kind});
 
   const LegalDocumentScreen.terms({Key? key})
-      : this._(kind: LegalDocumentKind.terms);
+    : this._(kind: LegalDocumentKind.terms);
 
   const LegalDocumentScreen.privacy({Key? key})
-      : this._(kind: LegalDocumentKind.privacy);
+    : this._(kind: LegalDocumentKind.privacy);
 
   const LegalDocumentScreen.risk({Key? key})
-      : this._(kind: LegalDocumentKind.risk);
+    : this._(kind: LegalDocumentKind.risk);
 
   final LegalDocumentKind kind;
 
@@ -561,92 +549,92 @@ class LegalDocumentScreen extends StatelessWidget {
       String ctaLabel,
     ) = switch (kind) {
       LegalDocumentKind.terms => (
-          'Terms and conditions',
-          'Legal document view · Pending approved copy',
-          'Terms review',
-          'The final approved terms must be supplied by the platform’s legal team.',
-          const [
-            (
-              title: 'Account and subscriptions',
-              subtitle: 'Eligibility, access and subscription terms',
-              detail:
-                  'Subscriptions grant access to the selected package for its configured validity period. Eligibility and terms are governed by the approved platform agreement.',
-            ),
-            (
-              title: 'Investment services',
-              subtitle: 'Service scope and investor responsibilities',
-              detail:
-                  'Investments are separate financial operations with configured duration, maturity, and settlement rules.',
-            ),
-            (
-              title: 'Payments and withdrawals',
-              subtitle: 'Processing, eligibility and financial records',
-              detail:
-                  'All deposits and withdrawals are verified server-side and recorded in your financial ledger.',
-            ),
-          ],
-          'Back to settings',
-        ),
+        'Terms and conditions',
+        'Legal document view · Pending approved copy',
+        'Terms review',
+        'The final approved terms must be supplied by the platform’s legal team.',
+        const [
+          (
+            title: 'Account and subscriptions',
+            subtitle: 'Eligibility, access and subscription terms',
+            detail:
+                'Subscriptions grant access to the selected package for its configured validity period. Eligibility and terms are governed by the approved platform agreement.',
+          ),
+          (
+            title: 'Investment services',
+            subtitle: 'Service scope and investor responsibilities',
+            detail:
+                'Investments are separate financial operations with configured duration, maturity, and settlement rules.',
+          ),
+          (
+            title: 'Payments and withdrawals',
+            subtitle: 'Processing, eligibility and financial records',
+            detail:
+                'All deposits and withdrawals are verified server-side and recorded in your financial ledger.',
+          ),
+        ],
+        'Back to settings',
+      ),
       LegalDocumentKind.privacy => (
-          'Privacy policy',
-          'Legal document view · Pending approved copy',
-          'Your information',
-          'Final policy copy requires legal and compliance approval.',
-          const [
-            (
-              title: 'Data collected',
-              subtitle: 'Identity, account, transaction and security data',
-              detail:
-                  'We process identity verification, contact, transaction, and security telemetry required to operate your account.',
-            ),
-            (
-              title: 'Purpose and retention',
-              subtitle: 'Service operation, compliance and account protection',
-              detail:
-                  'Financial and identity records are retained as required by applicable regulatory and audit obligations.',
-            ),
-            (
-              title: 'Your rights',
-              subtitle: 'Access, correction and applicable deletion requests',
-              detail:
-                  'You can review your personal details in Profile or contact support for formal data requests.',
-            ),
-          ],
-          'Back to settings',
-        ),
+        'Privacy policy',
+        'Legal document view · Pending approved copy',
+        'Your information',
+        'Final policy copy requires legal and compliance approval.',
+        const [
+          (
+            title: 'Data collected',
+            subtitle: 'Identity, account, transaction and security data',
+            detail:
+                'We process identity verification, contact, transaction, and security telemetry required to operate your account.',
+          ),
+          (
+            title: 'Purpose and retention',
+            subtitle: 'Service operation, compliance and account protection',
+            detail:
+                'Financial and identity records are retained as required by applicable regulatory and audit obligations.',
+          ),
+          (
+            title: 'Your rights',
+            subtitle: 'Access, correction and applicable deletion requests',
+            detail:
+                'You can review your personal details in Profile or contact support for formal data requests.',
+          ),
+        ],
+        'Back to settings',
+      ),
       LegalDocumentKind.risk => (
-          'Understand the risks',
-          'Read before subscribing or creating an investment.',
-          'Capital is at risk',
-          'You may lose part or all of your invested capital. Returns are not guaranteed.',
-          const [
-            (
-              title: 'Indicative performance',
-              subtitle: 'Ranges are not promises of future results.',
-              detail:
-                  'Any indicative return range displayed for a package is informational only and does not guarantee future performance.',
-            ),
-            (
-              title: 'Managed trading',
-              subtitle: 'AI-powered strategies remain exposed to market risk.',
-              detail:
-                  'Foreign exchange and managed trading strategies are subject to market volatility and potential losses.',
-            ),
-            (
-              title: 'Reported performance',
-              subtitle: 'Reported P&L · Not guaranteed and not live MT5 data.',
-              detail:
-                  'Daily performance figures reflect approved reported records rather than real-time brokerage feeds, and returns are not guaranteed.',
-            ),
-            (
-              title: 'Withdrawal eligibility',
-              subtitle: 'Profit windows and investment maturity rules apply.',
-              detail:
-                  'Profit withdrawals follow configured withdrawal windows, and capital withdrawals require investment maturity.',
-            ),
-          ],
-          'I understand',
-        ),
+        'Understand the risks',
+        'Read before subscribing or creating an investment.',
+        'Capital is at risk',
+        'You may lose part or all of your invested capital. Returns are not guaranteed.',
+        const [
+          (
+            title: 'Indicative performance',
+            subtitle: 'Ranges are not promises of future results.',
+            detail:
+                'Any indicative return range displayed for a package is informational only and does not guarantee future performance.',
+          ),
+          (
+            title: 'Managed trading',
+            subtitle: 'AI-powered strategies remain exposed to market risk.',
+            detail:
+                'Foreign exchange and managed trading strategies are subject to market volatility and potential losses.',
+          ),
+          (
+            title: 'Reported performance',
+            subtitle: 'Reported P&L · Not guaranteed and not live MT5 data.',
+            detail:
+                'Daily performance figures reflect approved reported records rather than real-time brokerage feeds, and returns are not guaranteed.',
+          ),
+          (
+            title: 'Withdrawal eligibility',
+            subtitle: 'Profit windows and investment maturity rules apply.',
+            detail:
+                'Profit withdrawals follow configured withdrawal windows, and capital withdrawals require investment maturity.',
+          ),
+        ],
+        'I understand',
+      ),
     };
 
     return XfxScaffold(
@@ -746,7 +734,8 @@ class _PreferenceToggleRow extends StatelessWidget {
             ],
           ),
         ),
-        if (showDivider) Divider(color: colors.border, height: 1),
+        if (showDivider)
+          Divider(color: colors.border, height: AppSpacing.borderHairline),
       ],
     );
   }

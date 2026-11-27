@@ -35,7 +35,7 @@ class XfxPinInput extends StatelessWidget {
       maxLength: length,
       textAlign: TextAlign.center,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      style: typography.financialMedium.copyWith(letterSpacing: 8),
+      style: typography.pinCode,
       decoration: InputDecoration(
         labelText: label,
         counterText: '',

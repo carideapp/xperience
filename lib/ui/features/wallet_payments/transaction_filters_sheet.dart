@@ -33,8 +33,7 @@ class _TransactionFiltersSheetBody extends StatefulWidget {
 class _TransactionFiltersSheetBodyState
     extends State<_TransactionFiltersSheetBody> {
   late DateTimeRange? _dateRange = widget.viewModel.filterDateRange;
-  late final Set<TransactionType> _types =
-      Set.of(widget.viewModel.filterTypes);
+  late final Set<TransactionType> _types = Set.of(widget.viewModel.filterTypes);
   late AppCurrency? _currency = widget.viewModel.filterCurrency;
   late TransactionStatus? _status = widget.viewModel.filterStatus;
 
@@ -246,21 +245,6 @@ class _ChoiceChipItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
-
-    return ChoiceChip(
-      label: Text(
-        label,
-        style: typography.caption.copyWith(
-          color: selected ? colors.onPrimary : colors.textPrimary,
-        ),
-      ),
-      selected: selected,
-      selectedColor: colors.primary,
-      backgroundColor: colors.surface,
-      side: BorderSide(color: colors.border),
-      onSelected: (_) => onSelected(),
-    );
+    return XfxChoiceChip(label: label, selected: selected, onTap: onSelected);
   }
 }

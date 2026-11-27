@@ -76,7 +76,7 @@ class WalletTransactionTile extends StatelessWidget {
             ),
           ),
         ),
-        if (showDivider) Divider(color: colors.border, height: 1),
+        if (showDivider) Divider(color: colors.border, height: AppSpacing.borderHairline),
       ],
     );
   }

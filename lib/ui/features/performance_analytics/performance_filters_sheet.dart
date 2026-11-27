@@ -132,15 +132,9 @@ class _PerformanceFiltersBodyState extends State<_PerformanceFiltersBody> {
     if (!mounted || selected == null) return;
     setState(() {
       if (selected == '__ALL__') {
-        _draft = _draft.copyWith(
-          clearPackageId: true,
-          clearInvestmentId: true,
-        );
+        _draft = _draft.copyWith(clearPackageId: true, clearInvestmentId: true);
       } else {
-        _draft = _draft.copyWith(
-          packageId: selected,
-          clearInvestmentId: true,
-        );
+        _draft = _draft.copyWith(packageId: selected, clearInvestmentId: true);
       }
     });
   }
@@ -349,7 +343,7 @@ class _FilterOptionRow extends StatelessWidget {
             ),
           ),
         ),
-        Divider(color: colors.border, height: 1),
+        Divider(color: colors.border, height: AppSpacing.borderHairline),
       ],
     );
   }

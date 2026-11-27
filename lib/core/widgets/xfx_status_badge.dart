@@ -2,13 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/theme.dart';
 
-enum XfxBadgeTone {
-  neutral,
-  primary,
-  success,
-  warning,
-  error,
-}
+enum XfxBadgeTone { neutral, primary, success, warning, error }
 
 class XfxStatusBadge extends StatelessWidget {
   const XfxStatusBadge({
@@ -42,13 +36,7 @@ class XfxStatusBadge extends StatelessWidget {
         color: bg,
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
       ),
-      child: Text(
-        label,
-        style: typography.caption.copyWith(
-          color: fg,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
+      child: Text(label, style: typography.captionStrong.copyWith(color: fg)),
     );
   }
 }

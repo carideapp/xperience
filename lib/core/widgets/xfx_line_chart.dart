@@ -5,10 +5,7 @@ import '../theme/theme.dart';
 import 'xfx_state_view.dart';
 
 class XfxChartPoint {
-  const XfxChartPoint({
-    required this.label,
-    required this.value,
-  });
+  const XfxChartPoint({required this.label, required this.value});
 
   final String label;
   final double value;
@@ -86,7 +83,7 @@ class XfxLineChart extends StatelessWidget {
                 leftTitles: AxisTitles(
                   sideTitles: SideTitles(
                     showTitles: valueSuffix.isNotEmpty,
-                    reservedSize: 40,
+                    reservedSize: AppSpacing.chartAxisReservedWidth,
                     getTitlesWidget: (val, _) => Text(
                       '${val.toStringAsFixed(0)}$valueSuffix',
                       style: typography.caption,
@@ -105,10 +102,7 @@ class XfxLineChart extends StatelessWidget {
                         : '';
                     return LineTooltipItem(
                       '$label\n${spot.y.toStringAsFixed(2)}$valueSuffix',
-                      typography.caption.copyWith(
-                        color: colors.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      typography.captionStrong,
                     );
                   }).toList(),
                 ),
@@ -118,7 +112,7 @@ class XfxLineChart extends StatelessWidget {
                   spots: spots,
                   isCurved: false,
                   color: colors.chartLine,
-                  barWidth: 2.5,
+                  barWidth: AppSpacing.chartLineWidth,
                   dotData: const FlDotData(show: false),
                   belowBarData: BarAreaData(show: false),
                 ),

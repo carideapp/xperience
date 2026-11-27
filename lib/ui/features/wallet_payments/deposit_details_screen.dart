@@ -24,8 +24,8 @@ class DepositDetailsScreen extends StatelessWidget {
 
     final statusHeading = switch (transaction.status) {
       TransactionStatus.successful => 'Completed deposit',
-      TransactionStatus.pending || TransactionStatus.initiated =>
-        'Pending deposit',
+      TransactionStatus.pending ||
+      TransactionStatus.initiated => 'Pending deposit',
       TransactionStatus.failed => 'Failed deposit',
       TransactionStatus.cancelled => 'Cancelled deposit',
       TransactionStatus.reversed => 'Reversed deposit',
@@ -48,14 +48,8 @@ class DepositDetailsScreen extends StatelessWidget {
               style: typography.financialHero,
             ),
             const SizedBox(height: AppSpacing.xl),
-            XfxKeyValueRow(
-              label: 'Reference',
-              value: transaction.reference,
-            ),
-            XfxKeyValueRow(
-              label: 'Currency',
-              value: transaction.currency.code,
-            ),
+            XfxKeyValueRow(label: 'Reference', value: transaction.reference),
+            XfxKeyValueRow(label: 'Currency', value: transaction.currency.code),
             if (transaction.paymentProvider != null)
               XfxKeyValueRow(
                 label: 'Payment provider',
@@ -78,14 +72,17 @@ class DepositDetailsScreen extends StatelessWidget {
                 children: [
                   Expanded(child: Text('Status', style: typography.body)),
                   XfxStatusBadge(
-                    label:
-                        WalletTransactionLabels.statusLabel(transaction.status),
-                    tone: WalletTransactionLabels.statusTone(transaction.status),
+                    label: WalletTransactionLabels.statusLabel(
+                      transaction.status,
+                    ),
+                    tone: WalletTransactionLabels.statusTone(
+                      transaction.status,
+                    ),
                   ),
                 ],
               ),
             ),
-            Divider(color: colors.border, height: 1),
+            Divider(color: colors.border, height: AppSpacing.borderHairline),
             XfxKeyValueRow(
               label: 'Receipt',
               value: transaction.reference,
@@ -100,8 +97,10 @@ class DepositDetailsScreen extends StatelessWidget {
             const SizedBox(height: AppSpacing.xl),
             XfxButton(
               label: 'Back to wallet',
-              onPressed: onBackToWallet ??
-                  () => Navigator.of(context).popUntil((route) => route.isFirst),
+              onPressed:
+                  onBackToWallet ??
+                  () =>
+                      Navigator.of(context).popUntil((route) => route.isFirst),
             ),
           ],
         ),

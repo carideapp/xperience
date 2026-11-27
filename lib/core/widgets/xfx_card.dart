@@ -23,7 +23,8 @@ class XfxCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final bg = backgroundColor ?? (bordered ? colors.background : colors.surface);
+    final bg =
+        backgroundColor ?? (bordered ? colors.background : colors.surface);
 
     final content = Container(
       width: double.infinity,
@@ -32,10 +33,7 @@ class XfxCard extends StatelessWidget {
         color: bg,
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
         border: bordered
-            ? Border.all(
-                color: colors.border,
-                width: AppSpacing.borderHairline,
-              )
+            ? Border.all(color: colors.border, width: AppSpacing.borderHairline)
             : null,
       ),
       child: child,
@@ -44,7 +42,7 @@ class XfxCard extends StatelessWidget {
     if (onTap == null) return content;
 
     return Material(
-      color: Colors.transparent,
+      color: colors.transparent,
       borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
       child: InkWell(
         onTap: onTap,

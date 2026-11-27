@@ -21,7 +21,8 @@ class InvestmentsOverviewScreen extends StatelessWidget {
 
   final VoidCallback? onNavigateToSubscription;
   final VoidCallback? onNavigateToWalletDeposit;
-  final void Function(InvestmentRecord investment)? onNavigateToCapitalWithdrawal;
+  final void Function(InvestmentRecord investment)?
+  onNavigateToCapitalWithdrawal;
 
   @override
   Widget build(BuildContext context) {
@@ -90,9 +91,7 @@ class InvestmentsOverviewScreen extends StatelessWidget {
       }
       return ListView(
         padding: AppSpacing.screenPadding,
-        children: [
-          XfxStateView.fromException(err, onRetry: vm.refresh),
-        ],
+        children: [XfxStateView.fromException(err, onRetry: vm.refresh)],
       );
     }
 
@@ -113,20 +112,20 @@ class InvestmentsOverviewScreen extends StatelessWidget {
         const SizedBox(height: AppSpacing.lg),
         switch (vm.selectedTab) {
           InvestmentsTab.active => _ActiveInvestmentsTab(
-              vm: vm,
-              onCreateInvestment: () => _openCreateFlow(context, vm),
-              onOpenDetails: (inv) => _openDetails(context, inv),
-            ),
+            vm: vm,
+            onCreateInvestment: () => _openCreateFlow(context, vm),
+            onOpenDetails: (inv) => _openDetails(context, inv),
+          ),
           InvestmentsTab.matured => _MaturedInvestmentsTab(
-              vm: vm,
-              onOpenSettlement: (inv) => _openSettlement(context, vm, inv),
-              onOpenDetails: (inv) => _openDetails(context, inv),
-            ),
+            vm: vm,
+            onOpenSettlement: (inv) => _openSettlement(context, vm, inv),
+            onOpenDetails: (inv) => _openDetails(context, inv),
+          ),
           InvestmentsTab.history => _HistoryInvestmentsTab(
-              vm: vm,
-              onOpenDetails: (inv) => _openDetails(context, inv),
-              onOpenFilterSheet: () => _showFilterSheet(context, vm),
-            ),
+            vm: vm,
+            onOpenDetails: (inv) => _openDetails(context, inv),
+            onOpenFilterSheet: () => _showFilterSheet(context, vm),
+          ),
         },
       ],
     );
@@ -268,7 +267,7 @@ class InvestmentsOverviewScreen extends StatelessWidget {
                   Navigator.of(ctx).pop();
                 },
               ),
-              Divider(color: colors.border, height: 1),
+              Divider(color: colors.border, height: AppSpacing.borderHairline),
             ],
           );
         },
@@ -306,10 +305,7 @@ class _ActiveInvestmentsTab extends StatelessWidget {
                 'Your available wallet balance is separate from investment capital. Select a subscribed package to begin a new investment.',
           ),
           const SizedBox(height: AppSpacing.lg),
-          XfxButton(
-            label: 'Create investment',
-            onPressed: onCreateInvestment,
-          ),
+          XfxButton(label: 'Create investment', onPressed: onCreateInvestment),
           const SizedBox(height: AppSpacing.sm),
           XfxButton(
             label: 'View investments',
@@ -355,10 +351,7 @@ class _ActiveInvestmentsTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        XfxButton(
-          label: 'Create investment',
-          onPressed: onCreateInvestment,
-        ),
+        XfxButton(label: 'Create investment', onPressed: onCreateInvestment),
         const SizedBox(height: AppSpacing.lg),
         ...active.map(
           (inv) => XfxKeyValueRow(
@@ -475,7 +468,8 @@ class _HistoryInvestmentsTab extends StatelessWidget {
       return XfxStateView(
         kind: XfxStateKind.empty,
         title: 'No investment history',
-        message: 'Your completed, matured, and active investments will appear here.',
+        message:
+            'Your completed, matured, and active investments will appear here.',
         actionLabel: 'View active investments',
         onAction: () => vm.setTab(InvestmentsTab.active),
       );
@@ -519,10 +513,7 @@ class _HistoryInvestmentsTab extends StatelessWidget {
 }
 
 class _CurrencyToggleChip extends StatelessWidget {
-  const _CurrencyToggleChip({
-    required this.selected,
-    required this.onChanged,
-  });
+  const _CurrencyToggleChip({required this.selected, required this.onChanged});
 
   final AppCurrency selected;
   final ValueChanged<AppCurrency> onChanged;
@@ -556,10 +547,9 @@ class _CurrencyToggleChip extends StatelessWidget {
               ),
               child: Text(
                 c.code,
-                style: typography.caption.copyWith(
-                  color: isSelected ? colors.primary : colors.textSecondary,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                ),
+                style: isSelected
+                    ? typography.tabLabelActive
+                    : typography.tabLabel,
               ),
             ),
           );
@@ -582,34 +572,7 @@ class _FilterChipButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        decoration: BoxDecoration(
-          color: selected ? colors.infoSurface : colors.surface,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
-          border: Border.all(
-            color: selected ? colors.primary : colors.border,
-            width: AppSpacing.borderHairline,
-          ),
-        ),
-        child: Text(
-          label,
-          style: typography.caption.copyWith(
-            color: selected ? colors.primary : colors.textPrimary,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-          ),
-        ),
-      ),
-    );
+    return XfxChoiceChip(label: label, selected: selected, onTap: onTap);
   }
 }
 
@@ -630,14 +593,11 @@ XfxBadgeTone investmentStatusTone(InvestmentStatus status) {
   return switch (status) {
     InvestmentStatus.active => XfxBadgeTone.success,
     InvestmentStatus.matured ||
-    InvestmentStatus.partiallyWithdrawn =>
-      XfxBadgeTone.primary,
+    InvestmentStatus.partiallyWithdrawn => XfxBadgeTone.primary,
     InvestmentStatus.pending ||
-    InvestmentStatus.withdrawalRequested =>
-      XfxBadgeTone.warning,
+    InvestmentStatus.withdrawalRequested => XfxBadgeTone.warning,
     InvestmentStatus.cancelled ||
-    InvestmentStatus.suspended =>
-      XfxBadgeTone.error,
+    InvestmentStatus.suspended => XfxBadgeTone.error,
     InvestmentStatus.completed => XfxBadgeTone.neutral,
   };
 }

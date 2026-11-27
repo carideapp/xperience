@@ -46,8 +46,9 @@ class _DepositCurrencySheetBodyState extends State<_DepositCurrencySheetBody> {
     final usdEnabled = vm.isCurrencyEnabled(AppCurrency.usd);
     final providerConfigured = vm.isPaymentProviderConfigured;
 
-    final selectedEnabled =
-        _selected == AppCurrency.ngn ? ngnEnabled : usdEnabled;
+    final selectedEnabled = _selected == AppCurrency.ngn
+        ? ngnEnabled
+        : usdEnabled;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -71,7 +72,7 @@ class _DepositCurrencySheetBodyState extends State<_DepositCurrencySheetBody> {
           isEnabled: ngnEnabled,
           onTap: () => setState(() => _selected = AppCurrency.ngn),
         ),
-        Divider(color: colors.border, height: 1),
+        Divider(color: colors.border, height: AppSpacing.borderHairline),
         _CurrencyOptionRow(
           title: 'US dollar',
           code: 'USD',
@@ -118,10 +119,7 @@ class _DepositCurrencySheetBodyState extends State<_DepositCurrencySheetBody> {
           ),
         ],
         SizedBox(height: AppSpacing.xs),
-        Text(
-          '',
-          style: typography.caption,
-        ),
+        Text('', style: typography.caption),
       ],
     );
   }
@@ -222,7 +220,8 @@ class _PaymentMethodSheetBody extends StatefulWidget {
 }
 
 class _PaymentMethodSheetBodyState extends State<_PaymentMethodSheetBody> {
-  late String? _selected = widget.viewModel.selectedPaymentMethod ??
+  late String? _selected =
+      widget.viewModel.selectedPaymentMethod ??
       (widget.viewModel.enabledPaymentMethods.isNotEmpty
           ? widget.viewModel.enabledPaymentMethods.first
           : null);
@@ -294,7 +293,8 @@ class _PaymentMethodSheetBodyState extends State<_PaymentMethodSheetBody> {
               ),
             ),
           ),
-          if (i < methods.length - 1) Divider(color: colors.border, height: 1),
+          if (i < methods.length - 1)
+            Divider(color: colors.border, height: AppSpacing.borderHairline),
         ],
         const SizedBox(height: AppSpacing.lg),
         const XfxBanner(

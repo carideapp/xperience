@@ -2,13 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/theme.dart';
 
-enum XfxButtonVariant {
-  primary,
-  secondary,
-  destructive,
-  outline,
-  ghost,
-}
+enum XfxButtonVariant { primary, secondary, destructive, outline, ghost }
 
 /// Centralised button component with built-in loading state and double-tap
 /// protection. Zero gradients, flat elevation.
@@ -37,35 +31,36 @@ class XfxButton extends StatelessWidget {
     final colors = context.colors;
     final typography = context.typography;
     final effectiveOnPressed = isLoading ? null : onPressed;
-    final height =
-        compact ? AppSpacing.buttonHeightCompact : AppSpacing.buttonHeight;
+    final height = compact
+        ? AppSpacing.buttonHeightCompact
+        : AppSpacing.buttonHeight;
 
     final (bg, fg, borderColor) = switch (variant) {
       XfxButtonVariant.primary => (
-          colors.primary,
-          colors.onPrimary,
-          Colors.transparent,
-        ),
+        colors.primary,
+        colors.onPrimary,
+        null as Color?,
+      ),
       XfxButtonVariant.secondary => (
-          colors.surface,
-          colors.textPrimary,
-          Colors.transparent,
-        ),
+        colors.surface,
+        colors.textPrimary,
+        null as Color?,
+      ),
       XfxButtonVariant.destructive => (
-          colors.error,
-          colors.onPrimary,
-          Colors.transparent,
-        ),
+        colors.error,
+        colors.onPrimary,
+        null as Color?,
+      ),
       XfxButtonVariant.outline => (
-          colors.background,
-          colors.textPrimary,
-          colors.border,
-        ),
+        colors.background,
+        colors.textPrimary,
+        colors.border,
+      ),
       XfxButtonVariant.ghost => (
-          Colors.transparent,
-          colors.primary,
-          Colors.transparent,
-        ),
+        colors.transparent,
+        colors.primary,
+        null as Color?,
+      ),
     };
 
     final child = isLoading
@@ -73,7 +68,7 @@ class XfxButton extends StatelessWidget {
             width: AppSpacing.iconSm,
             height: AppSpacing.iconSm,
             child: CircularProgressIndicator(
-              strokeWidth: 2,
+              strokeWidth: AppSpacing.spinnerStrokeWidthCompact,
               valueColor: AlwaysStoppedAnimation<Color>(fg),
             ),
           )
@@ -88,14 +83,13 @@ class XfxButton extends StatelessWidget {
               Flexible(
                 child: Text(
                   label,
-                  style: (compact
-                          ? typography.buttonCompact
-                          : typography.button)
-                      .copyWith(
-                    color: effectiveOnPressed == null && !isLoading
-                        ? colors.onDisabled
-                        : fg,
-                  ),
+                  style:
+                      (compact ? typography.buttonCompact : typography.button)
+                          .copyWith(
+                            color: effectiveOnPressed == null && !isLoading
+                                ? colors.onDisabled
+                                : fg,
+                          ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -117,7 +111,7 @@ class XfxButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-              border: borderColor == Colors.transparent
+              border: borderColor == null
                   ? null
                   : Border.all(
                       color: borderColor,
@@ -163,10 +157,7 @@ class XfxLinkAction extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              label,
-              style: typography.buttonCompact.copyWith(color: color),
-            ),
+            Text(label, style: typography.buttonCompact.copyWith(color: color)),
             const SizedBox(width: AppSpacing.xxs),
             Icon(
               Icons.chevron_right_rounded,

@@ -37,7 +37,8 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
         ? vm.bankAccountsFor(widget.filterCurrency!)
         : vm.bankAccounts;
 
-    final defaultOrSelected = _selected ??
+    final defaultOrSelected =
+        _selected ??
         (accounts.isEmpty
             ? null
             : accounts.firstWhere(
@@ -63,98 +64,93 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
               child: vm.isLoadingBanks && accounts.isEmpty
                   ? const XfxStateView(kind: XfxStateKind.loading)
                   : vm.banksError != null && accounts.isEmpty
-                      ? XfxStateView.fromException(
-                          vm.banksError!,
-                          onRetry: vm.retryOverview,
-                        )
-                      : accounts.isEmpty
-                          ? XfxStateView(
-                              kind: XfxStateKind.empty,
-                              title: 'No payout accounts yet',
-                              message:
-                                  'Add a verified bank account held in your legal name.',
-                              actionLabel: 'Add bank account',
-                              onAction: () => _openAddBank(context, vm),
-                            )
-                          : ListView(
+                  ? XfxStateView.fromException(
+                      vm.banksError!,
+                      onRetry: vm.retryOverview,
+                    )
+                  : accounts.isEmpty
+                  ? XfxStateView(
+                      kind: XfxStateKind.empty,
+                      title: 'No payout accounts yet',
+                      message:
+                          'Add a verified bank account held in your legal name.',
+                      actionLabel: 'Add bank account',
+                      onAction: () => _openAddBank(context, vm),
+                    )
+                  : ListView(
+                      children: [
+                        if (defaultOrSelected != null) ...[
+                          XfxCard(
+                            onTap: widget.selectionMode
+                                ? () => Navigator.of(
+                                    context,
+                                  ).pop(defaultOrSelected)
+                                : null,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (defaultOrSelected != null) ...[
-                                  XfxCard(
-                                    onTap: widget.selectionMode
-                                        ? () => Navigator.of(context)
-                                            .pop(defaultOrSelected)
-                                        : null,
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                '${defaultOrSelected.bankName} · ${defaultOrSelected.maskedNumber}',
-                                                style: typography.cardTitle,
-                                              ),
-                                            ),
-                                            if (defaultOrSelected.isDefault)
-                                              const XfxStatusBadge(
-                                                label: 'Default',
-                                                tone: XfxBadgeTone.primary,
-                                              ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: AppSpacing.xs),
-                                        Text(
-                                          '${defaultOrSelected.accountName} · ${defaultOrSelected.isVerified ? 'Verified' : 'Pending verification'}',
-                                          style: typography.bodyMuted,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(height: AppSpacing.md),
-                                ],
-                                ...accounts
-                                    .where((a) => a.id != defaultOrSelected?.id)
-                                    .map(
-                                      (account) => XfxNavRow(
-                                        title:
-                                            '${account.bankName} · ${account.maskedNumber}',
-                                        subtitle:
-                                            '${account.accountName} · ${account.currency.code} · ${account.isVerified ? 'Verified' : 'Unverified'}',
-                                        onTap: () {
-                                          if (widget.selectionMode) {
-                                            Navigator.of(context).pop(account);
-                                          } else {
-                                            setState(() => _selected = account);
-                                          }
-                                        },
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${defaultOrSelected.bankName} · ${defaultOrSelected.maskedNumber}',
+                                        style: typography.cardTitle,
                                       ),
                                     ),
-                                if (!widget.selectionMode &&
-                                    defaultOrSelected != null)
-                                  XfxNavRow(
-                                    title: 'Manage selected account',
-                                    subtitle:
-                                        'Edit, set default or remove securely',
-                                    showDivider: false,
-                                    onTap: () => _openManageBank(
-                                      context,
-                                      vm,
-                                      defaultOrSelected,
-                                    ),
-                                  ),
-                                if (widget.selectionMode &&
-                                    defaultOrSelected != null) ...[
-                                  const SizedBox(height: AppSpacing.sm),
-                                  Text(
-                                    'Tap any account above to select it as your payout destination.',
-                                    style: typography.caption.copyWith(
-                                      color: colors.textSecondary,
-                                    ),
-                                  ),
-                                ],
+                                    if (defaultOrSelected.isDefault)
+                                      const XfxStatusBadge(
+                                        label: 'Default',
+                                        tone: XfxBadgeTone.primary,
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: AppSpacing.xs),
+                                Text(
+                                  '${defaultOrSelected.accountName} · ${defaultOrSelected.isVerified ? 'Verified' : 'Pending verification'}',
+                                  style: typography.bodyMuted,
+                                ),
                               ],
                             ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                        ],
+                        ...accounts
+                            .where((a) => a.id != defaultOrSelected?.id)
+                            .map(
+                              (account) => XfxNavRow(
+                                title:
+                                    '${account.bankName} · ${account.maskedNumber}',
+                                subtitle:
+                                    '${account.accountName} · ${account.currency.code} · ${account.isVerified ? 'Verified' : 'Unverified'}',
+                                onTap: () {
+                                  if (widget.selectionMode) {
+                                    Navigator.of(context).pop(account);
+                                  } else {
+                                    setState(() => _selected = account);
+                                  }
+                                },
+                              ),
+                            ),
+                        if (!widget.selectionMode && defaultOrSelected != null)
+                          XfxNavRow(
+                            title: 'Manage selected account',
+                            subtitle: 'Edit, set default or remove securely',
+                            showDivider: false,
+                            onTap: () =>
+                                _openManageBank(context, vm, defaultOrSelected),
+                          ),
+                        if (widget.selectionMode &&
+                            defaultOrSelected != null) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            'Tap any account above to select it as your payout destination.',
+                            style: typography.caption.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
             ),
             const SizedBox(height: AppSpacing.md),
             XfxButton(
@@ -265,8 +261,7 @@ class _AddBankAccountScreenState extends State<AddBankAccountScreen> {
                 color: colors.textSecondary,
               ),
               onTap: () => _openBankSelector(context),
-              validator: (_) =>
-                  _selectedBank == null ? 'Select a bank.' : null,
+              validator: (_) => _selectedBank == null ? 'Select a bank.' : null,
             ),
             const SizedBox(height: AppSpacing.lg),
             XfxTextField(
@@ -414,7 +409,9 @@ class _BankSelectionSheetContentState
           )
         else
           ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 280),
+            constraints: const BoxConstraints(
+              maxHeight: AppSpacing.sheetListMaxHeight,
+            ),
             child: ListView.builder(
               shrinkWrap: true,
               itemCount: banks.length,
@@ -448,10 +445,7 @@ class _BankSelectionSheetContentState
         ),
         const SizedBox(height: AppSpacing.xs),
         if (_highlighted == null)
-          Text(
-            'Tap a bank above to continue.',
-            style: typography.caption,
-          ),
+          Text('Tap a bank above to continue.', style: typography.caption),
       ],
     );
   }
@@ -515,10 +509,7 @@ class _AccountVerificationScreenState extends State<AccountVerificationScreen> {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          XfxKeyValueRow(
-            label: 'Bank',
-            value: widget.bank.name,
-          ),
+          XfxKeyValueRow(label: 'Bank', value: widget.bank.name),
           XfxKeyValueRow(
             label: 'Account number',
             value: _maskedNumber,
@@ -664,10 +655,7 @@ class ManageBankAccountScreen extends StatelessWidget {
             style: typography.bodyMuted,
           ),
           const SizedBox(height: AppSpacing.lg),
-          XfxKeyValueRow(
-            label: 'Account name',
-            value: account.accountName,
-          ),
+          XfxKeyValueRow(label: 'Account name', value: account.accountName),
           XfxKeyValueRow(
             label: 'Verification',
             value: account.isVerified ? 'Verified' : 'Pending',
@@ -794,7 +782,8 @@ class _RemoveBankAuthenticationScreenState
               length: 6,
               obscureText: true,
               label: 'Transaction PIN',
-              validator: (v) => AppValidators.pin(v, length: v?.length == 6 ? 6 : 4),
+              validator: (v) =>
+                  AppValidators.pin(v, length: v?.length == 6 ? 6 : 4),
             ),
             if (vm.actionError != null) ...[
               const SizedBox(height: AppSpacing.md),

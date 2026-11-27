@@ -32,8 +32,8 @@ class XfxAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     return AppBar(
       backgroundColor: colors.background,
-      elevation: 0,
-      scrolledUnderElevation: 0,
+      elevation: AppSpacing.elevationNone,
+      scrolledUnderElevation: AppSpacing.elevationNone,
       automaticallyImplyLeading: false,
       titleSpacing: AppSpacing.screenHorizontal,
       title: Row(
@@ -62,7 +62,7 @@ class XfxAppBar extends StatelessWidget implements PreferredSizeWidget {
             Expanded(
               child: Text(
                 title!,
-                style: typography.pageTitle.copyWith(fontSize: 22),
+                style: typography.appBarTitle,
                 overflow: TextOverflow.ellipsis,
               ),
             ),

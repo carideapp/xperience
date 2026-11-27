@@ -66,8 +66,7 @@ class XfxBottomNavShell extends StatelessWidget {
               children: List.generate(_items.length, (index) {
                 final item = _items[index];
                 final selected = index == currentIndex;
-                final color =
-                    selected ? colors.primary : colors.textSecondary;
+                final color = selected ? colors.primary : colors.textSecondary;
 
                 return Expanded(
                   child: InkWell(
@@ -83,12 +82,11 @@ class XfxBottomNavShell extends StatelessWidget {
                         const SizedBox(height: AppSpacing.xs),
                         Text(
                           item.label,
-                          style: typography.navLabel.copyWith(
-                            color: color,
-                            fontWeight: selected
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                          ),
+                          style:
+                              (selected
+                                      ? typography.navLabelActive
+                                      : typography.navLabel)
+                                  .copyWith(color: color),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],

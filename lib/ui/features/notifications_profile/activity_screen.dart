@@ -55,9 +55,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     backgroundColor: colors.primary,
                     label: Text(
                       vm.unreadCount > 99 ? '99+' : '${vm.unreadCount}',
-                      style: typography.caption.copyWith(
+                      style: typography.captionStrong.copyWith(
                         color: colors.onPrimary,
-                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     child: Icon(
@@ -112,8 +111,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   XfxStateView(
                     kind: XfxStateKind.noResults,
                     title: 'No matching activity',
-                    message:
-                        'There are no records in this category yet.',
+                    message: 'There are no records in this category yet.',
                     actionLabel: 'Show all activity',
                     onAction: () => vm.setActivityFilter(ActivityFilter.all),
                   )
@@ -152,10 +150,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
 }
 
 class _ActivityRow extends StatelessWidget {
-  const _ActivityRow({
-    required this.item,
-    this.onTap,
-  });
+  const _ActivityRow({required this.item, this.onTap});
 
   final ActivityItem item;
   final VoidCallback? onTap;

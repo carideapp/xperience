@@ -4,6 +4,7 @@ export 'xfx_bottom_nav_shell.dart';
 export 'xfx_bottom_sheet.dart';
 export 'xfx_button.dart';
 export 'xfx_card.dart';
+export 'xfx_choice_chip.dart';
 export 'xfx_key_value_row.dart';
 export 'xfx_line_chart.dart';
 export 'xfx_pin_input.dart';

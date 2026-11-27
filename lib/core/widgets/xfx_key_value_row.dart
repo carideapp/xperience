@@ -58,11 +58,9 @@ class XfxKeyValueRow extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (onTap != null)
-          InkWell(onTap: onTap, child: row)
-        else
-          row,
-        if (showDivider) Divider(color: colors.border, height: 1),
+        if (onTap != null) InkWell(onTap: onTap, child: row) else row,
+        if (showDivider)
+          Divider(color: colors.border, height: AppSpacing.borderHairline),
       ],
     );
   }
@@ -108,8 +106,9 @@ class XfxNavRow extends StatelessWidget {
                       Text(
                         title,
                         style: typography.cardTitle.copyWith(
-                          color:
-                              destructive ? colors.error : colors.textPrimary,
+                          color: destructive
+                              ? colors.error
+                              : colors.textPrimary,
                         ),
                       ),
                       if (subtitle != null) ...[
@@ -133,7 +132,8 @@ class XfxNavRow extends StatelessWidget {
             ),
           ),
         ),
-        if (showDivider) Divider(color: colors.border, height: 1),
+        if (showDivider)
+          Divider(color: colors.border, height: AppSpacing.borderHairline),
       ],
     );
   }

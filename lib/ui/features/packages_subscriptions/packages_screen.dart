@@ -32,10 +32,7 @@ class PackagesScreen extends StatelessWidget {
       listenable: viewModel,
       builder: (context, _) {
         return XfxScaffold(
-          appBar: const XfxAppBar(
-            title: 'Packages',
-            showBack: true,
-          ),
+          appBar: const XfxAppBar(title: 'Packages', showBack: true),
           body: _buildBody(context),
         );
       },
@@ -70,7 +67,8 @@ class PackagesScreen extends StatelessWidget {
         description:
             'Your account and financial records remain accessible. New subscriptions will appear when enabled by the platform.',
         primaryLabel: 'View my subscription',
-        onPrimary: onViewMySubscription ?? () => Navigator.of(context).maybePop(),
+        onPrimary:
+            onViewMySubscription ?? () => Navigator.of(context).maybePop(),
       );
     }
 
@@ -143,28 +141,28 @@ class PackagesScreen extends StatelessWidget {
   Widget _buildErrorState(AppException error) {
     return switch (error.kind) {
       AppErrorKind.network || AppErrorKind.timeout => _PackagesStateShell(
-          title: 'Packages unavailable offline',
-          bannerMessage:
-              'Reconnect to retrieve the latest configurable prices and terms.',
-          primaryLabel: 'Retry',
-          onPrimary: viewModel.retry,
-          secondaryLabel: onReturnHome != null ? 'Return to home' : null,
-          onSecondary: onReturnHome,
-        ),
+        title: 'Packages unavailable offline',
+        bannerMessage:
+            'Reconnect to retrieve the latest configurable prices and terms.',
+        primaryLabel: 'Retry',
+        onPrimary: viewModel.retry,
+        secondaryLabel: onReturnHome != null ? 'Return to home' : null,
+        onSecondary: onReturnHome,
+      ),
       AppErrorKind.permissionDenied => _PackagesStateShell(
-          title: 'Subscription action unavailable',
-          description:
-              'Your account cannot purchase this subscription. You retain access to your financial records and eligible withdrawals.',
-          primaryLabel: onViewWallet != null ? 'View wallet' : 'Retry',
-          onPrimary: onViewWallet ?? viewModel.retry,
-        ),
+        title: 'Subscription action unavailable',
+        description:
+            'Your account cannot purchase this subscription. You retain access to your financial records and eligible withdrawals.',
+        primaryLabel: onViewWallet != null ? 'View wallet' : 'Retry',
+        onPrimary: onViewWallet ?? viewModel.retry,
+      ),
       _ => _PackagesStateShell(
-          title: 'Packages temporarily unavailable',
-          description:
-              'Current package configuration could not be retrieved. No payment has been initiated.',
-          primaryLabel: 'Retry',
-          onPrimary: viewModel.retry,
-        ),
+        title: 'Packages temporarily unavailable',
+        description:
+            'Current package configuration could not be retrieved. No payment has been initiated.',
+        primaryLabel: 'Retry',
+        onPrimary: viewModel.retry,
+      ),
     };
   }
 
@@ -212,8 +210,10 @@ class _PackageSummaryCard extends StatelessWidget {
     final colors = context.colors;
     final typography = context.typography;
     final isConfigured = package.isConfiguredFor(currency);
-    final priceLabel =
-        PackageDisplayFormatters.formatPriceWithValidity(package, currency);
+    final priceLabel = PackageDisplayFormatters.formatPriceWithValidity(
+      package,
+      currency,
+    );
     final returnLabel = PackageDisplayFormatters.formatIndicativeReturn(
       package,
       includeSuffix: true,
@@ -224,10 +224,7 @@ class _PackageSummaryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            package.name,
-            style: typography.brandHeader,
-          ),
+          Text(package.name, style: typography.brandHeader),
           const SizedBox(height: AppSpacing.sm),
           Text(
             priceLabel,
@@ -236,10 +233,7 @@ class _PackageSummaryCard extends StatelessWidget {
                 : typography.cardTitle.copyWith(color: colors.textSecondary),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text(
-            returnLabel,
-            style: typography.body,
-          ),
+          Text(returnLabel, style: typography.body),
           const SizedBox(height: AppSpacing.xs),
           Text(
             '${package.riskClassification} · ${package.tradingApproach}',
@@ -293,25 +287,19 @@ class _PackagesStateShell extends StatelessWidget {
         ],
         if (bannerMessage != null) ...[
           const SizedBox(height: AppSpacing.lg),
-          XfxBanner(
-            variant: XfxBannerVariant.neutral,
-            message: bannerMessage!,
-          ),
+          XfxBanner(variant: XfxBannerVariant.neutral, message: bannerMessage!),
         ],
         if (showSpinner) ...[
           const SizedBox(height: AppSpacing.lg),
           Center(
             child: CircularProgressIndicator(
-              strokeWidth: 2.5,
+              strokeWidth: AppSpacing.spinnerStrokeWidth,
               valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
             ),
           ),
         ],
         const SizedBox(height: AppSpacing.lg),
-        XfxButton(
-          label: primaryLabel,
-          onPressed: onPrimary,
-        ),
+        XfxButton(label: primaryLabel, onPressed: onPrimary),
         if (secondaryLabel != null && onSecondary != null) ...[
           const SizedBox(height: AppSpacing.md),
           XfxButton(

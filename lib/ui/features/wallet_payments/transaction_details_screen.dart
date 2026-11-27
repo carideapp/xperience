@@ -27,8 +27,8 @@ class TransactionDetailsScreen extends StatelessWidget {
     final isCredit = transaction.isCredit;
     final amountColor =
         isCredit && transaction.status == TransactionStatus.successful
-            ? colors.success
-            : colors.textPrimary;
+        ? colors.success
+        : colors.textPrimary;
 
     return XfxScaffold(
       appBar: const XfxAppBar(title: 'Transaction details'),
@@ -47,18 +47,12 @@ class TransactionDetailsScreen extends StatelessWidget {
               style: typography.financialHero.copyWith(color: amountColor),
             ),
             const SizedBox(height: AppSpacing.xl),
-            XfxKeyValueRow(
-              label: 'Reference',
-              value: transaction.reference,
-            ),
+            XfxKeyValueRow(label: 'Reference', value: transaction.reference),
             XfxKeyValueRow(
               label: 'Type',
               value: WalletTransactionLabels.typeLabel(transaction.type),
             ),
-            XfxKeyValueRow(
-              label: 'Currency',
-              value: transaction.currency.code,
-            ),
+            XfxKeyValueRow(label: 'Currency', value: transaction.currency.code),
             XfxKeyValueRow(
               label: 'Date and time',
               value: AppFormatters.formatDateTime(transaction.createdAt),
@@ -67,23 +61,25 @@ class TransactionDetailsScreen extends StatelessWidget {
               padding: AppSpacing.listItemPadding,
               child: Row(
                 children: [
-                  Expanded(
-                    child: Text('Status', style: typography.body),
-                  ),
+                  Expanded(child: Text('Status', style: typography.body)),
                   XfxStatusBadge(
-                    label:
-                        WalletTransactionLabels.statusLabel(transaction.status),
-                    tone: WalletTransactionLabels.statusTone(transaction.status),
+                    label: WalletTransactionLabels.statusLabel(
+                      transaction.status,
+                    ),
+                    tone: WalletTransactionLabels.statusTone(
+                      transaction.status,
+                    ),
                   ),
                 ],
               ),
             ),
-            Divider(color: colors.border, height: 1),
+            Divider(color: colors.border, height: AppSpacing.borderHairline),
             if (transaction.relatedEntityLabel != null ||
                 transaction.relatedEntityId != null)
               XfxKeyValueRow(
                 label: isAllocation ? 'Investment' : 'Related record',
-                value: transaction.relatedEntityLabel ??
+                value:
+                    transaction.relatedEntityLabel ??
                     transaction.relatedEntityId!,
               ),
             if (transaction.paymentProvider != null)

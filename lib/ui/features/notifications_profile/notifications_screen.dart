@@ -37,32 +37,30 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     super.dispose();
   }
 
-  (String title, String subtitle) _headerFor(
-    NotificationsProfileViewModel vm,
-  ) {
+  (String title, String subtitle) _headerFor(NotificationsProfileViewModel vm) {
     return switch (vm.notificationFilter) {
       NotificationFilter.all => (
-          'Notifications',
-          'Important updates, kept in one place.',
-        ),
+        'Notifications',
+        'Important updates, kept in one place.',
+      ),
       NotificationFilter.unread => (
-          'Unread notifications',
-          vm.unreadCount == 1
-              ? '1 update needs your attention.'
-              : '${vm.unreadCount} updates need your attention.',
-        ),
+        'Unread notifications',
+        vm.unreadCount == 1
+            ? '1 update needs your attention.'
+            : '${vm.unreadCount} updates need your attention.',
+      ),
       NotificationFilter.financial => (
-          'Financial notifications',
-          'Deposits, withdrawals and account payments.',
-        ),
+        'Financial notifications',
+        'Deposits, withdrawals and account payments.',
+      ),
       NotificationFilter.investment => (
-          'Investment notifications',
-          'Performance and maturity updates.',
-        ),
+        'Investment notifications',
+        'Performance and maturity updates.',
+      ),
       NotificationFilter.security => (
-          'Security notifications',
-          'Sign-ins and account protection updates.',
-        ),
+        'Security notifications',
+        'Sign-ins and account protection updates.',
+      ),
     };
   }
 
@@ -102,9 +100,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           width: AppSpacing.iconMd,
                           height: AppSpacing.iconMd,
                           child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            valueColor:
-                                AlwaysStoppedAnimation<Color>(colors.primary),
+                            strokeWidth: AppSpacing.spinnerStrokeWidth,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              colors.primary,
+                            ),
                           ),
                         ),
                         const SizedBox(width: AppSpacing.md),
@@ -163,7 +162,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   const SizedBox(height: AppSpacing.lg),
                   XfxButton(
                     label: 'Back to Home',
-                    onPressed: widget.onBackToHome ??
+                    onPressed:
+                        widget.onBackToHome ??
                         () => Navigator.of(context).maybePop(),
                   ),
                 ] else if (vm.justMarkedAllRead ||
@@ -305,10 +305,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 }
 
 class _NotificationRow extends StatelessWidget {
-  const _NotificationRow({
-    required this.item,
-    required this.onTap,
-  });
+  const _NotificationRow({required this.item, required this.onTap});
 
   final NotificationItem item;
   final VoidCallback onTap;
@@ -348,10 +345,7 @@ class _NotificationRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        item.title,
-                        style: typography.cardTitle,
-                      ),
+                      Text(item.title, style: typography.cardTitle),
                       const SizedBox(height: AppSpacing.xxs),
                       Text(
                         item.body,
@@ -377,7 +371,7 @@ class _NotificationRow extends StatelessWidget {
             ),
           ),
         ),
-        Divider(color: colors.border, height: 1),
+        Divider(color: colors.border, height: AppSpacing.borderHairline),
       ],
     );
   }
@@ -417,10 +411,7 @@ class _NotificationsErrorBody extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.lg),
           if (onOpenSettings != null) ...[
-            XfxButton(
-              label: 'Account settings',
-              onPressed: onOpenSettings,
-            ),
+            XfxButton(label: 'Account settings', onPressed: onOpenSettings),
             const SizedBox(height: AppSpacing.sm),
           ],
           if (onOpenSupport != null)

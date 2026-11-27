@@ -20,7 +20,6 @@ class XfxSegmentedTabs<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final typography = context.typography;
 
     return Row(
@@ -35,10 +34,9 @@ class XfxSegmentedTabs<T> extends StatelessWidget {
               child: Text(
                 labelBuilder(item),
                 textAlign: TextAlign.center,
-                style: typography.buttonCompact.copyWith(
-                  color: isSelected ? colors.primary : colors.textSecondary,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                ),
+                style: isSelected
+                    ? typography.tabLabelActive
+                    : typography.tabLabel,
               ),
             ),
           ),

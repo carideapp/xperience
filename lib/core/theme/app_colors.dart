@@ -29,6 +29,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     required this.infoSurface,
     required this.chartLine,
     required this.chartGrid,
+    required this.transparent,
   });
 
   final Color background;
@@ -52,6 +53,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   final Color infoSurface;
   final Color chartLine;
   final Color chartGrid;
+  final Color transparent;
 
   static const AppSemanticColors light = AppSemanticColors(
     background: Color(0xFFFFFFFF),
@@ -75,6 +77,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     infoSurface: Color(0xFFF8EFF2),
     chartLine: Color(0xFF7B263F),
     chartGrid: Color(0xFFEAE6E9),
+    transparent: Color(0x00000000),
   );
 
   static const AppSemanticColors dark = AppSemanticColors(
@@ -99,6 +102,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     infoSurface: Color(0xFF2A1820),
     chartLine: Color(0xFFC45B78),
     chartGrid: Color(0xFF2E2A30),
+    transparent: Color(0x00000000),
   );
 
   @override
@@ -124,6 +128,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     Color? infoSurface,
     Color? chartLine,
     Color? chartGrid,
+    Color? transparent,
   }) {
     return AppSemanticColors(
       background: background ?? this.background,
@@ -147,6 +152,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       infoSurface: infoSurface ?? this.infoSurface,
       chartLine: chartLine ?? this.chartLine,
       chartGrid: chartGrid ?? this.chartGrid,
+      transparent: transparent ?? this.transparent,
     );
   }
 
@@ -175,6 +181,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       infoSurface: Color.lerp(infoSurface, other.infoSurface, t)!,
       chartLine: Color.lerp(chartLine, other.chartLine, t)!,
       chartGrid: Color.lerp(chartGrid, other.chartGrid, t)!,
+      transparent: Color.lerp(transparent, other.transparent, t)!,
     );
   }
 }
