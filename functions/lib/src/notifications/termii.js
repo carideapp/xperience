@@ -50,6 +50,7 @@ async function sendTermiiSms(params) {
         throw new https_1.HttpsError('failed-precondition', 'SMS OTP service is not configured yet.');
     }
     const normalizedPhone = params.to.replace(/^\+/, '').replace(/\s+/g, '');
+    const channel = senderId.toLowerCase() === 'n-alert' ? 'dnd' : 'generic';
     const response = await fetch('https://v3.api.termii.com/api/sms/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -58,7 +59,7 @@ async function sendTermiiSms(params) {
             from: senderId,
             sms: params.message,
             type: 'plain',
-            channel: 'generic',
+            channel,
             api_key: apiKey,
         }),
     });
