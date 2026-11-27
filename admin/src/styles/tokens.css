@@ -1,0 +1,154 @@
+:root {
+  color-scheme: light dark;
+
+  /* Light Palette */
+  --xfx-bg-light: #ffffff;
+  --xfx-surface-light: #f7f6f7;
+  --xfx-surface-elevated-light: #ffffff;
+  --xfx-primary-light: #7b263f;
+  --xfx-primary-dark-light: #53172b;
+  --xfx-on-primary-light: #ffffff;
+  --xfx-text-primary-light: #191619;
+  --xfx-text-secondary-light: #777078;
+  --xfx-text-muted-light: #9c959d;
+  --xfx-border-light: #eae6e9;
+  --xfx-disabled-light: #e5e1e5;
+  --xfx-on-disabled-light: #9c959d;
+  --xfx-success-light: #1e6b47;
+  --xfx-success-surface-light: #ecf7f1;
+  --xfx-warning-light: #9a6700;
+  --xfx-warning-surface-light: #fdf6e7;
+  --xfx-error-light: #b42318;
+  --xfx-error-surface-light: #fef2f2;
+  --xfx-info-surface-light: #f8eff2;
+
+  /* Dark Palette */
+  --xfx-bg-dark: #121212;
+  --xfx-surface-dark: #1c1a1d;
+  --xfx-surface-elevated-dark: #242126;
+  --xfx-primary-dark-mode: #c45b78;
+  --xfx-primary-dark-dark: #9e3d59;
+  --xfx-on-primary-dark: #ffffff;
+  --xfx-text-primary-dark: #f7f6f7;
+  --xfx-text-secondary-dark: #a9a2aa;
+  --xfx-text-muted-dark: #7c757d;
+  --xfx-border-dark: #2e2a30;
+  --xfx-disabled-dark: #2a272c;
+  --xfx-on-disabled-dark: #6e6870;
+  --xfx-success-dark: #4ade80;
+  --xfx-success-surface-dark: #132a1e;
+  --xfx-warning-dark: #fbbf24;
+  --xfx-warning-surface-dark: #2c220f;
+  --xfx-error-dark: #f87171;
+  --xfx-error-surface-dark: #2f1517;
+  --xfx-info-surface-dark: #2a1820;
+
+  /* Active Semantic Tokens (Light default) */
+  --color-bg: var(--xfx-bg-light);
+  --color-surface: var(--xfx-surface-light);
+  --color-surface-elevated: var(--xfx-surface-elevated-light);
+  --color-primary: var(--xfx-primary-light);
+  --color-primary-hover: var(--xfx-primary-dark-light);
+  --color-on-primary: var(--xfx-on-primary-light);
+  --color-text-primary: var(--xfx-text-primary-light);
+  --color-text-secondary: var(--xfx-text-secondary-light);
+  --color-text-muted: var(--xfx-text-muted-light);
+  --color-border: var(--xfx-border-light);
+  --color-disabled: var(--xfx-disabled-light);
+  --color-on-disabled: var(--xfx-on-disabled-light);
+  --color-success: var(--xfx-success-light);
+  --color-success-surface: var(--xfx-success-surface-light);
+  --color-warning: var(--xfx-warning-light);
+  --color-warning-surface: var(--xfx-warning-surface-light);
+  --color-error: var(--xfx-error-light);
+  --color-error-surface: var(--xfx-error-surface-light);
+  --color-info-surface: var(--xfx-info-surface-light);
+  --color-backdrop: rgba(25, 22, 25, 0.48);
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.625rem;
+  --leading-tight: 1.2;
+  --leading-normal: 1.45;
+  --tracking-tight: -0.02em;
+
+  /* Spacing & Layout */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --sidebar-width: 260px;
+  --topbar-height: 60px;
+  --content-max-width: 1360px;
+
+  /* Radii & Borders */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --border-hairline: 1px;
+
+  accent-color: var(--color-primary);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --color-bg: var(--xfx-bg-dark);
+    --color-surface: var(--xfx-surface-dark);
+    --color-surface-elevated: var(--xfx-surface-elevated-dark);
+    --color-primary: var(--xfx-primary-dark-mode);
+    --color-primary-hover: var(--xfx-primary-dark-dark);
+    --color-on-primary: var(--xfx-on-primary-dark);
+    --color-text-primary: var(--xfx-text-primary-dark);
+    --color-text-secondary: var(--xfx-text-secondary-dark);
+    --color-text-muted: var(--xfx-text-muted-dark);
+    --color-border: var(--xfx-border-dark);
+    --color-disabled: var(--xfx-disabled-dark);
+    --color-on-disabled: var(--xfx-on-disabled-dark);
+    --color-success: var(--xfx-success-dark);
+    --color-success-surface: var(--xfx-success-surface-dark);
+    --color-warning: var(--xfx-warning-dark);
+    --color-warning-surface: var(--xfx-warning-surface-dark);
+    --color-error: var(--xfx-error-dark);
+    --color-error-surface: var(--xfx-error-surface-dark);
+    --color-info-surface: var(--xfx-info-surface-dark);
+    --color-backdrop: rgba(0, 0, 0, 0.65);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: var(--xfx-bg-dark);
+  --color-surface: var(--xfx-surface-dark);
+  --color-surface-elevated: var(--xfx-surface-elevated-dark);
+  --color-primary: var(--xfx-primary-dark-mode);
+  --color-primary-hover: var(--xfx-primary-dark-dark);
+  --color-on-primary: var(--xfx-on-primary-dark);
+  --color-text-primary: var(--xfx-text-primary-dark);
+  --color-text-secondary: var(--xfx-text-secondary-dark);
+  --color-text-muted: var(--xfx-text-muted-dark);
+  --color-border: var(--xfx-border-dark);
+  --color-disabled: var(--xfx-disabled-dark);
+  --color-on-disabled: var(--xfx-on-disabled-dark);
+  --color-success: var(--xfx-success-dark);
+  --color-success-surface: var(--xfx-success-surface-dark);
+  --color-warning: var(--xfx-warning-dark);
+  --color-warning-surface: var(--xfx-warning-surface-dark);
+  --color-error: var(--xfx-error-dark);
+  --color-error-surface: var(--xfx-error-surface-dark);
+  --color-info-surface: var(--xfx-info-surface-dark);
+  --color-backdrop: rgba(0, 0, 0, 0.65);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}

@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.submitKyc = exports.revokeSession = exports.regenerateRecoveryCodes = exports.disableTotp = exports.enrollTotp = exports.manageTransactionPin = exports.reviseDailyPerformance = exports.approveDailyPerformance = exports.submitDailyPerformance = exports.manageBankAccount = exports.requestWithdrawal = exports.getWithdrawalWindowStatus = exports.createInvestment = exports.submitSupportRequest = exports.requestAccountClosure = exports.requestPhoneChange = exports.requestEmailChange = exports.bootstrapUserProfile = exports.verifyPhoneOtp = exports.sendPhoneOtp = exports.flutterwaveWebhook = exports.verifyPaymentStatus = exports.initiateDepositPayment = exports.initiateSubscriptionPayment = void 0;
+exports.adminGetProviderStatus = exports.adminSavePlatformSettings = exports.adminGetPlatformSettings = exports.adminListAuditLogs = exports.adminRevokeAdminRole = exports.adminAssignAdminRole = exports.adminListAdminUsers = exports.adminRecordCommissionPayout = exports.adminUpdateCommissionSettings = exports.adminGetCommissionsOverview = exports.adminListPerformanceRecords = exports.adminProcessWithdrawal = exports.adminListWithdrawals = exports.adminListDeposits = exports.adminListTransactions = exports.adminListInvestments = exports.adminListSubscriptions = exports.adminSavePackageConfig = exports.adminListPackages = exports.adminReviewKyc = exports.adminListKycQueue = exports.adminUpdateInvestorStatus = exports.adminGetInvestorDetail = exports.adminListInvestors = exports.adminGetOverviewMetrics = exports.submitKyc = exports.revokeSession = exports.regenerateRecoveryCodes = exports.disableTotp = exports.enrollTotp = exports.manageTransactionPin = exports.reviseDailyPerformance = exports.approveDailyPerformance = exports.submitDailyPerformance = exports.manageBankAccount = exports.requestWithdrawal = exports.getWithdrawalWindowStatus = exports.createInvestment = exports.submitSupportRequest = exports.requestAccountClosure = exports.requestPhoneChange = exports.requestEmailChange = exports.bootstrapUserProfile = exports.verifyPhoneOtp = exports.sendPhoneOtp = exports.flutterwaveWebhook = exports.verifyPaymentStatus = exports.initiateDepositPayment = exports.initiateSubscriptionPayment = void 0;
 const v2_1 = require("firebase-functions/v2");
 (0, v2_1.setGlobalOptions)({
     region: 'us-central1',
@@ -37,4 +37,36 @@ Object.defineProperty(exports, "disableTotp", { enumerable: true, get: function 
 Object.defineProperty(exports, "regenerateRecoveryCodes", { enumerable: true, get: function () { return security_1.regenerateRecoveryCodes; } });
 Object.defineProperty(exports, "revokeSession", { enumerable: true, get: function () { return security_1.revokeSession; } });
 Object.defineProperty(exports, "submitKyc", { enumerable: true, get: function () { return security_1.submitKyc; } });
+var overview_1 = require("./admin/overview");
+Object.defineProperty(exports, "adminGetOverviewMetrics", { enumerable: true, get: function () { return overview_1.adminGetOverviewMetrics; } });
+var investors_1 = require("./admin/investors");
+Object.defineProperty(exports, "adminListInvestors", { enumerable: true, get: function () { return investors_1.adminListInvestors; } });
+Object.defineProperty(exports, "adminGetInvestorDetail", { enumerable: true, get: function () { return investors_1.adminGetInvestorDetail; } });
+Object.defineProperty(exports, "adminUpdateInvestorStatus", { enumerable: true, get: function () { return investors_1.adminUpdateInvestorStatus; } });
+Object.defineProperty(exports, "adminListKycQueue", { enumerable: true, get: function () { return investors_1.adminListKycQueue; } });
+Object.defineProperty(exports, "adminReviewKyc", { enumerable: true, get: function () { return investors_1.adminReviewKyc; } });
+var packages_1 = require("./admin/packages");
+Object.defineProperty(exports, "adminListPackages", { enumerable: true, get: function () { return packages_1.adminListPackages; } });
+Object.defineProperty(exports, "adminSavePackageConfig", { enumerable: true, get: function () { return packages_1.adminSavePackageConfig; } });
+Object.defineProperty(exports, "adminListSubscriptions", { enumerable: true, get: function () { return packages_1.adminListSubscriptions; } });
+var finance_1 = require("./admin/finance");
+Object.defineProperty(exports, "adminListInvestments", { enumerable: true, get: function () { return finance_1.adminListInvestments; } });
+Object.defineProperty(exports, "adminListTransactions", { enumerable: true, get: function () { return finance_1.adminListTransactions; } });
+Object.defineProperty(exports, "adminListDeposits", { enumerable: true, get: function () { return finance_1.adminListDeposits; } });
+Object.defineProperty(exports, "adminListWithdrawals", { enumerable: true, get: function () { return finance_1.adminListWithdrawals; } });
+Object.defineProperty(exports, "adminProcessWithdrawal", { enumerable: true, get: function () { return finance_1.adminProcessWithdrawal; } });
+Object.defineProperty(exports, "adminListPerformanceRecords", { enumerable: true, get: function () { return finance_1.adminListPerformanceRecords; } });
+var commissions_1 = require("./admin/commissions");
+Object.defineProperty(exports, "adminGetCommissionsOverview", { enumerable: true, get: function () { return commissions_1.adminGetCommissionsOverview; } });
+Object.defineProperty(exports, "adminUpdateCommissionSettings", { enumerable: true, get: function () { return commissions_1.adminUpdateCommissionSettings; } });
+Object.defineProperty(exports, "adminRecordCommissionPayout", { enumerable: true, get: function () { return commissions_1.adminRecordCommissionPayout; } });
+var adminUsers_1 = require("./admin/adminUsers");
+Object.defineProperty(exports, "adminListAdminUsers", { enumerable: true, get: function () { return adminUsers_1.adminListAdminUsers; } });
+Object.defineProperty(exports, "adminAssignAdminRole", { enumerable: true, get: function () { return adminUsers_1.adminAssignAdminRole; } });
+Object.defineProperty(exports, "adminRevokeAdminRole", { enumerable: true, get: function () { return adminUsers_1.adminRevokeAdminRole; } });
+Object.defineProperty(exports, "adminListAuditLogs", { enumerable: true, get: function () { return adminUsers_1.adminListAuditLogs; } });
+var settings_1 = require("./admin/settings");
+Object.defineProperty(exports, "adminGetPlatformSettings", { enumerable: true, get: function () { return settings_1.adminGetPlatformSettings; } });
+Object.defineProperty(exports, "adminSavePlatformSettings", { enumerable: true, get: function () { return settings_1.adminSavePlatformSettings; } });
+Object.defineProperty(exports, "adminGetProviderStatus", { enumerable: true, get: function () { return settings_1.adminGetProviderStatus; } });
 //# sourceMappingURL=index.js.map

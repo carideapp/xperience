@@ -47,3 +47,47 @@ export {
   revokeSession,
   submitKyc,
 } from './functions/security';
+
+export { adminGetOverviewMetrics } from './admin/overview';
+
+export {
+  adminListInvestors,
+  adminGetInvestorDetail,
+  adminUpdateInvestorStatus,
+  adminListKycQueue,
+  adminReviewKyc,
+} from './admin/investors';
+
+export {
+  adminListPackages,
+  adminSavePackageConfig,
+  adminListSubscriptions,
+} from './admin/packages';
+
+export {
+  adminListInvestments,
+  adminListTransactions,
+  adminListDeposits,
+  adminListWithdrawals,
+  adminProcessWithdrawal,
+  adminListPerformanceRecords,
+} from './admin/finance';
+
+export {
+  adminGetCommissionsOverview,
+  adminUpdateCommissionSettings,
+  adminRecordCommissionPayout,
+} from './admin/commissions';
+
+export {
+  adminListAdminUsers,
+  adminAssignAdminRole,
+  adminRevokeAdminRole,
+  adminListAuditLogs,
+} from './admin/adminUsers';
+
+export {
+  adminGetPlatformSettings,
+  adminSavePlatformSettings,
+  adminGetProviderStatus,
+} from './admin/settings';
