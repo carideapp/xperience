@@ -129,8 +129,6 @@ exports.adminSavePlatformSettings = (0, https_1.onCall)(async (request) => {
 });
 exports.adminGetProviderStatus = (0, https_1.onCall)({
     secrets: [
-        secrets_1.flwSecretKey,
-        secrets_1.flwWebhookHash,
         secrets_1.resendApiKey,
         secrets_1.resendFromEmail,
         secrets_1.termiiApiKey,
@@ -139,8 +137,8 @@ exports.adminGetProviderStatus = (0, https_1.onCall)({
 }, async (request) => {
     (0, rbac_1.requireAdminPermission)(request, 'view_provider_status');
     return buildNonSecretProviderStatus({
-        flwSecret: (0, secrets_1.getSecretValue)(secrets_1.flwSecretKey, 'FLW_SECRET_KEY'),
-        flwHash: (0, secrets_1.getSecretValue)(secrets_1.flwWebhookHash, 'FLW_WEBHOOK_HASH'),
+        flwSecret: process.env.FLW_SECRET_KEY ?? null,
+        flwHash: process.env.FLW_WEBHOOK_HASH ?? null,
         resendKey: (0, secrets_1.getSecretValue)(secrets_1.resendApiKey, 'RESEND_API_KEY'),
         resendFrom: (0, secrets_1.getSecretValue)(secrets_1.resendFromEmail, 'RESEND_FROM_EMAIL'),
         termiiKey: (0, secrets_1.getSecretValue)(secrets_1.termiiApiKey, 'TERMII_API_KEY'),

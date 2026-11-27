@@ -2,13 +2,12 @@ import * as crypto from 'crypto';
 import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { db, FieldValue, Timestamp } from '../config/firebase';
 import {
-  flwSecretKey,
-  flwWebhookHash,
   getSecretValue,
   isLiveFlutterwaveKey,
   resendApiKey,
   resendFromEmail,
 } from '../config/secrets';
+import { flwSecretKey, flwWebhookHash } from '../config/flwSecrets';
 import {
   addMonthsExact,
   CurrencyCode,

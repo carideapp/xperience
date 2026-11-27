@@ -5,12 +5,13 @@ setGlobalOptions({
   maxInstances: 20,
 });
 
-export {
-  initiateSubscriptionPayment,
-  initiateDepositPayment,
-  verifyPaymentStatus,
-  flutterwaveWebhook,
-} from './payments/flutterwave';
+// Deferred until FLW_SECRET_KEY and FLW_WEBHOOK_HASH are set in Secret Manager:
+// export {
+//   initiateSubscriptionPayment,
+//   initiateDepositPayment,
+//   verifyPaymentStatus,
+//   flutterwaveWebhook,
+// } from './payments/flutterwave';
 
 export {
   sendPhoneOtp,
@@ -30,7 +31,8 @@ export { createInvestment } from './functions/investments';
 export {
   getWithdrawalWindowStatus,
   requestWithdrawal,
-  manageBankAccount,
+  // Deferred until FLW_SECRET_KEY is set in Secret Manager:
+  // manageBankAccount,
 } from './functions/withdrawals';
 
 export {

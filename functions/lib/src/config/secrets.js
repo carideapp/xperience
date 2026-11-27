@@ -1,13 +1,11 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.termiiSenderId = exports.termiiApiKey = exports.resendFromEmail = exports.resendApiKey = exports.flwWebhookHash = exports.flwSecretKey = void 0;
+exports.termiiSenderId = exports.termiiApiKey = exports.resendFromEmail = exports.resendApiKey = void 0;
 exports.getSecretValue = getSecretValue;
 exports.isLiveFlutterwaveKey = isLiveFlutterwaveKey;
 const params_1 = require("firebase-functions/params");
 // Live-only secrets managed in Google Cloud Secret Manager.
 // Never store or fall back to test/sandbox keys.
-exports.flwSecretKey = (0, params_1.defineSecret)('FLW_SECRET_KEY');
-exports.flwWebhookHash = (0, params_1.defineSecret)('FLW_WEBHOOK_HASH');
 exports.resendApiKey = (0, params_1.defineSecret)('RESEND_API_KEY');
 exports.resendFromEmail = (0, params_1.defineSecret)('RESEND_FROM_EMAIL');
 exports.termiiApiKey = (0, params_1.defineSecret)('TERMII_API_KEY');

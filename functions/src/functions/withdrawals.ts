@@ -1,6 +1,6 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { db, FieldValue, Timestamp } from '../config/firebase';
-import { flwSecretKey, resendApiKey, resendFromEmail } from '../config/secrets';
+import { resendApiKey, resendFromEmail } from '../config/secrets';
 import {
   CurrencyCode,
   evaluateSaturdayWindow,
@@ -14,7 +14,6 @@ import {
   writeNotification,
 } from '../utils/helpers';
 import { buildTransactionalEmailHtml, sendResendEmailSafe } from '../notifications/resend';
-import { resolveBankAccountWithFlutterwave } from '../payments/flutterwave';
 
 export const getWithdrawalWindowStatus = onCall(async (request) => {
   requireAuth(request);
@@ -288,7 +287,6 @@ export const requestWithdrawal = onCall(
 );
 
 export const manageBankAccount = onCall(
-  { secrets: [flwSecretKey] },
   async (request) => {
     const uid = requireAuth(request);
     const data = (request.data ?? {}) as {
@@ -314,6 +312,7 @@ export const manageBankAccount = onCall(
       if (!bankCode || !accountNumber) {
         throw new HttpsError('invalid-argument', 'Bank code and account number are required.');
       }
+      const { resolveBankAccountWithFlutterwave } = await import('../payments/flutterwave');
       const accountName = await resolveBankAccountWithFlutterwave({ bankCode, accountNumber });
       return { accountName };
     }

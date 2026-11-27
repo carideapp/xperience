@@ -43,11 +43,12 @@ const crypto = __importStar(require("crypto"));
 const https_1 = require("firebase-functions/v2/https");
 const firebase_1 = require("../config/firebase");
 const secrets_1 = require("../config/secrets");
+const flwSecrets_1 = require("../config/flwSecrets");
 const helpers_1 = require("../utils/helpers");
 const resend_1 = require("../notifications/resend");
 const FLW_BASE_URL = 'https://api.flutterwave.com/v3';
 function requireLiveFlwSecret() {
-    const key = (0, secrets_1.getSecretValue)(secrets_1.flwSecretKey, 'FLW_SECRET_KEY');
+    const key = (0, secrets_1.getSecretValue)(flwSecrets_1.flwSecretKey, 'FLW_SECRET_KEY');
     if (!key || !(0, secrets_1.isLiveFlutterwaveKey)(key)) {
         throw new https_1.HttpsError('failed-precondition', 'Payment service is not configured yet.');
     }
@@ -375,7 +376,7 @@ async function settleVerifiedTransaction(params) {
         userId: outcome.userId,
     };
 }
-exports.initiateSubscriptionPayment = (0, https_1.onCall)({ secrets: [secrets_1.flwSecretKey] }, async (request) => {
+exports.initiateSubscriptionPayment = (0, https_1.onCall)({ secrets: [flwSecrets_1.flwSecretKey] }, async (request) => {
     const uid = (0, helpers_1.requireAuth)(request);
     const data = (request.data ?? {});
     const packageId = data.packageId?.trim();
@@ -445,7 +446,7 @@ exports.initiateSubscriptionPayment = (0, https_1.onCall)({ secrets: [secrets_1.
     });
     return { paymentUrl, reference: txRef };
 });
-exports.initiateDepositPayment = (0, https_1.onCall)({ secrets: [secrets_1.flwSecretKey] }, async (request) => {
+exports.initiateDepositPayment = (0, https_1.onCall)({ secrets: [flwSecrets_1.flwSecretKey] }, async (request) => {
     const uid = (0, helpers_1.requireAuth)(request);
     const data = (request.data ?? {});
     const currency = (0, helpers_1.normalizeCurrency)(data.currency);
@@ -497,7 +498,7 @@ exports.initiateDepositPayment = (0, https_1.onCall)({ secrets: [secrets_1.flwSe
     });
     return { paymentUrl, reference: txRef };
 });
-exports.verifyPaymentStatus = (0, https_1.onCall)({ secrets: [secrets_1.flwSecretKey, secrets_1.resendApiKey, secrets_1.resendFromEmail] }, async (request) => {
+exports.verifyPaymentStatus = (0, https_1.onCall)({ secrets: [flwSecrets_1.flwSecretKey, secrets_1.resendApiKey, secrets_1.resendFromEmail] }, async (request) => {
     const uid = (0, helpers_1.requireAuth)(request);
     const data = (request.data ?? {});
     const reference = data.reference?.trim();
@@ -522,13 +523,13 @@ exports.verifyPaymentStatus = (0, https_1.onCall)({ secrets: [secrets_1.flwSecre
     const result = await settleVerifiedTransaction({ txRef: reference, verifiedData: verified });
     return { status: result.status, reference, type: result.type };
 });
-exports.flutterwaveWebhook = (0, https_1.onRequest)({ secrets: [secrets_1.flwSecretKey, secrets_1.flwWebhookHash, secrets_1.resendApiKey, secrets_1.resendFromEmail] }, async (req, res) => {
+exports.flutterwaveWebhook = (0, https_1.onRequest)({ secrets: [flwSecrets_1.flwSecretKey, flwSecrets_1.flwWebhookHash, secrets_1.resendApiKey, secrets_1.resendFromEmail] }, async (req, res) => {
     if (req.method !== 'POST') {
         res.status(405).send('Method Not Allowed');
         return;
     }
-    const configuredHash = (0, secrets_1.getSecretValue)(secrets_1.flwWebhookHash, 'FLW_WEBHOOK_HASH');
-    const secretKey = (0, secrets_1.getSecretValue)(secrets_1.flwSecretKey, 'FLW_SECRET_KEY');
+    const configuredHash = (0, secrets_1.getSecretValue)(flwSecrets_1.flwWebhookHash, 'FLW_WEBHOOK_HASH');
+    const secretKey = (0, secrets_1.getSecretValue)(flwSecrets_1.flwSecretKey, 'FLW_SECRET_KEY');
     if (!configuredHash || !secretKey || !(0, secrets_1.isLiveFlutterwaveKey)(secretKey)) {
         res.status(503).json({ error: 'Payment service is not configured yet.' });
         return;

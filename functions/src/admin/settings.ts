@@ -1,8 +1,6 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { db, Timestamp } from '../config/firebase';
 import {
-  flwSecretKey,
-  flwWebhookHash,
   getSecretValue,
   isLiveFlutterwaveKey,
   resendApiKey,
@@ -168,8 +166,6 @@ export const adminSavePlatformSettings = onCall(async (request) => {
 export const adminGetProviderStatus = onCall(
   {
     secrets: [
-      flwSecretKey,
-      flwWebhookHash,
       resendApiKey,
       resendFromEmail,
       termiiApiKey,
@@ -180,8 +176,8 @@ export const adminGetProviderStatus = onCall(
     requireAdminPermission(request, 'view_provider_status');
 
     return buildNonSecretProviderStatus({
-      flwSecret: getSecretValue(flwSecretKey, 'FLW_SECRET_KEY'),
-      flwHash: getSecretValue(flwWebhookHash, 'FLW_WEBHOOK_HASH'),
+      flwSecret: process.env.FLW_SECRET_KEY ?? null,
+      flwHash: process.env.FLW_WEBHOOK_HASH ?? null,
       resendKey: getSecretValue(resendApiKey, 'RESEND_API_KEY'),
       resendFrom: getSecretValue(resendFromEmail, 'RESEND_FROM_EMAIL'),
       termiiKey: getSecretValue(termiiApiKey, 'TERMII_API_KEY'),

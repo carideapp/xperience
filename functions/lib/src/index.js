@@ -1,16 +1,18 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.adminGetProviderStatus = exports.adminSavePlatformSettings = exports.adminGetPlatformSettings = exports.adminListAuditLogs = exports.adminRevokeAdminRole = exports.adminAssignAdminRole = exports.adminListAdminUsers = exports.adminRecordCommissionPayout = exports.adminUpdateCommissionSettings = exports.adminGetCommissionsOverview = exports.adminListPerformanceRecords = exports.adminProcessWithdrawal = exports.adminListWithdrawals = exports.adminListDeposits = exports.adminListTransactions = exports.adminListInvestments = exports.adminListSubscriptions = exports.adminSavePackageConfig = exports.adminListPackages = exports.adminReviewKyc = exports.adminListKycQueue = exports.adminUpdateInvestorStatus = exports.adminGetInvestorDetail = exports.adminListInvestors = exports.adminGetOverviewMetrics = exports.submitKyc = exports.revokeSession = exports.regenerateRecoveryCodes = exports.disableTotp = exports.enrollTotp = exports.manageTransactionPin = exports.reviseDailyPerformance = exports.approveDailyPerformance = exports.submitDailyPerformance = exports.manageBankAccount = exports.requestWithdrawal = exports.getWithdrawalWindowStatus = exports.createInvestment = exports.submitSupportRequest = exports.requestAccountClosure = exports.requestPhoneChange = exports.requestEmailChange = exports.bootstrapUserProfile = exports.verifyPhoneOtp = exports.sendPhoneOtp = exports.flutterwaveWebhook = exports.verifyPaymentStatus = exports.initiateDepositPayment = exports.initiateSubscriptionPayment = void 0;
+exports.adminGetProviderStatus = exports.adminSavePlatformSettings = exports.adminGetPlatformSettings = exports.adminListAuditLogs = exports.adminRevokeAdminRole = exports.adminAssignAdminRole = exports.adminListAdminUsers = exports.adminRecordCommissionPayout = exports.adminUpdateCommissionSettings = exports.adminGetCommissionsOverview = exports.adminListPerformanceRecords = exports.adminProcessWithdrawal = exports.adminListWithdrawals = exports.adminListDeposits = exports.adminListTransactions = exports.adminListInvestments = exports.adminListSubscriptions = exports.adminSavePackageConfig = exports.adminListPackages = exports.adminReviewKyc = exports.adminListKycQueue = exports.adminUpdateInvestorStatus = exports.adminGetInvestorDetail = exports.adminListInvestors = exports.adminGetOverviewMetrics = exports.submitKyc = exports.revokeSession = exports.regenerateRecoveryCodes = exports.disableTotp = exports.enrollTotp = exports.manageTransactionPin = exports.reviseDailyPerformance = exports.approveDailyPerformance = exports.submitDailyPerformance = exports.requestWithdrawal = exports.getWithdrawalWindowStatus = exports.createInvestment = exports.submitSupportRequest = exports.requestAccountClosure = exports.requestPhoneChange = exports.requestEmailChange = exports.bootstrapUserProfile = exports.verifyPhoneOtp = exports.sendPhoneOtp = void 0;
 const v2_1 = require("firebase-functions/v2");
 (0, v2_1.setGlobalOptions)({
     region: 'us-central1',
     maxInstances: 20,
 });
-var flutterwave_1 = require("./payments/flutterwave");
-Object.defineProperty(exports, "initiateSubscriptionPayment", { enumerable: true, get: function () { return flutterwave_1.initiateSubscriptionPayment; } });
-Object.defineProperty(exports, "initiateDepositPayment", { enumerable: true, get: function () { return flutterwave_1.initiateDepositPayment; } });
-Object.defineProperty(exports, "verifyPaymentStatus", { enumerable: true, get: function () { return flutterwave_1.verifyPaymentStatus; } });
-Object.defineProperty(exports, "flutterwaveWebhook", { enumerable: true, get: function () { return flutterwave_1.flutterwaveWebhook; } });
+// Deferred until FLW_SECRET_KEY and FLW_WEBHOOK_HASH are set in Secret Manager:
+// export {
+//   initiateSubscriptionPayment,
+//   initiateDepositPayment,
+//   verifyPaymentStatus,
+//   flutterwaveWebhook,
+// } from './payments/flutterwave';
 var termii_1 = require("./notifications/termii");
 Object.defineProperty(exports, "sendPhoneOtp", { enumerable: true, get: function () { return termii_1.sendPhoneOtp; } });
 Object.defineProperty(exports, "verifyPhoneOtp", { enumerable: true, get: function () { return termii_1.verifyPhoneOtp; } });
@@ -25,7 +27,6 @@ Object.defineProperty(exports, "createInvestment", { enumerable: true, get: func
 var withdrawals_1 = require("./functions/withdrawals");
 Object.defineProperty(exports, "getWithdrawalWindowStatus", { enumerable: true, get: function () { return withdrawals_1.getWithdrawalWindowStatus; } });
 Object.defineProperty(exports, "requestWithdrawal", { enumerable: true, get: function () { return withdrawals_1.requestWithdrawal; } });
-Object.defineProperty(exports, "manageBankAccount", { enumerable: true, get: function () { return withdrawals_1.manageBankAccount; } });
 var performance_1 = require("./functions/performance");
 Object.defineProperty(exports, "submitDailyPerformance", { enumerable: true, get: function () { return performance_1.submitDailyPerformance; } });
 Object.defineProperty(exports, "approveDailyPerformance", { enumerable: true, get: function () { return performance_1.approveDailyPerformance; } });
