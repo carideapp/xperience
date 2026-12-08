@@ -30,6 +30,15 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     required this.chartLine,
     required this.chartGrid,
     required this.transparent,
+    required this.heroGradientStart,
+    required this.heroGradientEnd,
+    required this.heroAccent,
+    required this.onHeroAccent,
+    required this.heroSurface,
+    required this.heroBorder,
+    required this.heroTextMuted,
+    required this.accentTintSurface,
+    required this.cardShadow,
   });
 
   final Color background;
@@ -54,13 +63,22 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   final Color chartLine;
   final Color chartGrid;
   final Color transparent;
+  final Color heroGradientStart;
+  final Color heroGradientEnd;
+  final Color heroAccent;
+  final Color onHeroAccent;
+  final Color heroSurface;
+  final Color heroBorder;
+  final Color heroTextMuted;
+  final Color accentTintSurface;
+  final Color cardShadow;
 
   static const AppSemanticColors light = AppSemanticColors(
     background: Color(0xFFFFFFFF),
     surface: Color(0xFFF7F6F7),
     surfaceElevated: Color(0xFFFFFFFF),
-    primary: Color(0xFF7B263F),
-    primaryDark: Color(0xFF53172B),
+    primary: Color(0xFF157F4D),
+    primaryDark: Color(0xFF0F5E38),
     onPrimary: Color(0xFFFFFFFF),
     textPrimary: Color(0xFF191619),
     textSecondary: Color(0xFF777078),
@@ -74,18 +92,27 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     warningSurface: Color(0xFFFDF6E7),
     error: Color(0xFFB42318),
     errorSurface: Color(0xFFFEF2F2),
-    infoSurface: Color(0xFFF8EFF2),
-    chartLine: Color(0xFF7B263F),
+    infoSurface: Color(0xFFECF7F1),
+    chartLine: Color(0xFF157F4D),
     chartGrid: Color(0xFFEAE6E9),
     transparent: Color(0x00000000),
+    heroGradientStart: Color(0xFF0E6440),
+    heroGradientEnd: Color(0xFF063B25),
+    heroAccent: Color(0xFFA8F050),
+    onHeroAccent: Color(0xFF082E1D),
+    heroSurface: Color(0x24FFFFFF),
+    heroBorder: Color(0x33FFFFFF),
+    heroTextMuted: Color(0xCCFFFFFF),
+    accentTintSurface: Color(0xFFEAF7F0),
+    cardShadow: Color(0x0F0A2E1D),
   );
 
   static const AppSemanticColors dark = AppSemanticColors(
     background: Color(0xFF121212),
     surface: Color(0xFF1C1A1D),
     surfaceElevated: Color(0xFF242126),
-    primary: Color(0xFFC45B78),
-    primaryDark: Color(0xFF9E3D59),
+    primary: Color(0xFF22A867),
+    primaryDark: Color(0xFF188550),
     onPrimary: Color(0xFFFFFFFF),
     textPrimary: Color(0xFFF7F6F7),
     textSecondary: Color(0xFFA9A2AA),
@@ -99,10 +126,19 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     warningSurface: Color(0xFF2C220F),
     error: Color(0xFFF87171),
     errorSurface: Color(0xFF2F1517),
-    infoSurface: Color(0xFF2A1820),
-    chartLine: Color(0xFFC45B78),
+    infoSurface: Color(0xFF132A1E),
+    chartLine: Color(0xFF22A867),
     chartGrid: Color(0xFF2E2A30),
     transparent: Color(0x00000000),
+    heroGradientStart: Color(0xFF125A3B),
+    heroGradientEnd: Color(0xFF072B1C),
+    heroAccent: Color(0xFF9BE647),
+    onHeroAccent: Color(0xFF072417),
+    heroSurface: Color(0x21FFFFFF),
+    heroBorder: Color(0x2EFFFFFF),
+    heroTextMuted: Color(0xBFFFFFFF),
+    accentTintSurface: Color(0xFF162E22),
+    cardShadow: Color(0x33000000),
   );
 
   @override
@@ -129,6 +165,15 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     Color? chartLine,
     Color? chartGrid,
     Color? transparent,
+    Color? heroGradientStart,
+    Color? heroGradientEnd,
+    Color? heroAccent,
+    Color? onHeroAccent,
+    Color? heroSurface,
+    Color? heroBorder,
+    Color? heroTextMuted,
+    Color? accentTintSurface,
+    Color? cardShadow,
   }) {
     return AppSemanticColors(
       background: background ?? this.background,
@@ -153,6 +198,15 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       chartLine: chartLine ?? this.chartLine,
       chartGrid: chartGrid ?? this.chartGrid,
       transparent: transparent ?? this.transparent,
+      heroGradientStart: heroGradientStart ?? this.heroGradientStart,
+      heroGradientEnd: heroGradientEnd ?? this.heroGradientEnd,
+      heroAccent: heroAccent ?? this.heroAccent,
+      onHeroAccent: onHeroAccent ?? this.onHeroAccent,
+      heroSurface: heroSurface ?? this.heroSurface,
+      heroBorder: heroBorder ?? this.heroBorder,
+      heroTextMuted: heroTextMuted ?? this.heroTextMuted,
+      accentTintSurface: accentTintSurface ?? this.accentTintSurface,
+      cardShadow: cardShadow ?? this.cardShadow,
     );
   }
 
@@ -182,6 +236,17 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       chartLine: Color.lerp(chartLine, other.chartLine, t)!,
       chartGrid: Color.lerp(chartGrid, other.chartGrid, t)!,
       transparent: Color.lerp(transparent, other.transparent, t)!,
+      heroGradientStart:
+          Color.lerp(heroGradientStart, other.heroGradientStart, t)!,
+      heroGradientEnd: Color.lerp(heroGradientEnd, other.heroGradientEnd, t)!,
+      heroAccent: Color.lerp(heroAccent, other.heroAccent, t)!,
+      onHeroAccent: Color.lerp(onHeroAccent, other.onHeroAccent, t)!,
+      heroSurface: Color.lerp(heroSurface, other.heroSurface, t)!,
+      heroBorder: Color.lerp(heroBorder, other.heroBorder, t)!,
+      heroTextMuted: Color.lerp(heroTextMuted, other.heroTextMuted, t)!,
+      accentTintSurface:
+          Color.lerp(accentTintSurface, other.accentTintSurface, t)!,
+      cardShadow: Color.lerp(cardShadow, other.cardShadow, t)!,
     );
   }
 }

@@ -47,6 +47,7 @@ class FirebaseAuthRepository implements AuthRepository {
     required String phoneNumber,
     required String country,
     required String password,
+    String? referralCode,
   }) async {
     try {
       final cred = await _firebase.auth.createUserWithEmailAndPassword(
@@ -54,12 +55,13 @@ class FirebaseAuthRepository implements AuthRepository {
         password: password,
       );
       await cred.user?.updateDisplayName('$firstName $lastName'.trim());
-      await cred.user?.sendEmailVerification();
+      final trimmedRef = referralCode?.trim() ?? '';
       await _firebase.callFunction('bootstrapUserProfile', {
         'firstName': firstName.trim(),
         'lastName': lastName.trim(),
         'phoneNumber': phoneNumber.trim(),
         'country': country.trim(),
+        if (trimmedRef.isNotEmpty) 'referralCode': trimmedRef.toUpperCase(),
       });
     } catch (e) {
       throw AppException.from(e);
@@ -76,7 +78,21 @@ class FirebaseAuthRepository implements AuthRepository {
           message: 'Please sign in to verify your email.',
         );
       }
-      await user.sendEmailVerification();
+      await _firebase.callFunction('sendEmailOtp', {
+        if (user.email != null && user.email!.isNotEmpty) 'email': user.email,
+      });
+    } catch (e) {
+      throw AppException.from(e);
+    }
+  }
+
+  @override
+  Future<void> verifyEmailOtp(String otpCode) async {
+    try {
+      await _firebase.callFunction('verifyEmailOtp', {
+        'otpCode': otpCode.trim(),
+      });
+      await _firebase.auth.currentUser?.reload();
     } catch (e) {
       throw AppException.from(e);
     }

@@ -10,11 +10,13 @@ class XfxBottomNavShell extends StatelessWidget {
     required this.currentIndex,
     required this.onTap,
     required this.child,
+    this.topBanner,
   });
 
   final int currentIndex;
   final ValueChanged<int> onTap;
   final Widget child;
+  final Widget? topBanner;
 
   static const _items = [
     (label: 'Home', icon: Icons.home_outlined, activeIcon: Icons.home_rounded),
@@ -47,7 +49,14 @@ class XfxBottomNavShell extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: colors.background,
-      body: child,
+      body: topBanner == null
+          ? child
+          : Column(
+              children: [
+                SafeArea(bottom: false, child: topBanner!),
+                Expanded(child: child),
+              ],
+            ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: colors.background,

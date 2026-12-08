@@ -8,6 +8,7 @@ setGlobalOptions({
 export {
   initiateSubscriptionPayment,
   initiateDepositPayment,
+  generateVirtualAccount,
   verifyPaymentStatus,
   flutterwaveWebhook,
 } from './payments/flutterwave';
@@ -16,6 +17,11 @@ export {
   sendPhoneOtp,
   verifyPhoneOtp,
 } from './notifications/termii';
+
+export {
+  sendEmailOtp,
+  verifyEmailOtp,
+} from './notifications/resend';
 
 export {
   bootstrapUserProfile,
@@ -56,6 +62,8 @@ export {
   adminUpdateInvestorStatus,
   adminListKycQueue,
   adminReviewKyc,
+  adminListAccountRequests,
+  adminResolveAccountRequest,
 } from './admin/investors';
 
 export {
@@ -91,3 +99,34 @@ export {
   adminSavePlatformSettings,
   adminGetProviderStatus,
 } from './admin/settings';
+
+export {
+  validateReferralCode,
+  getReferralDashboard,
+} from './referrals/referralService';
+
+export {
+  adminGetReferralOverview,
+  adminListReferrals,
+  adminListReferralCommissions,
+  adminUpdateReferralConfig,
+  adminReverseReferralCommission,
+} from './admin/referrals';
+
+export {
+  createSupportConversation,
+  sendSupportMessage,
+  markSupportConversationRead,
+} from './functions/support';
+
+export {
+  adminListSupportConversations,
+  adminGetSupportConversation,
+  adminReplySupportConversation,
+  adminUpdateSupportStatus,
+} from './admin/support';
+
+export {
+  checkAdminLoginRateLimit,
+  recordAdminLoginAttempt,
+} from './admin/authSecurity';

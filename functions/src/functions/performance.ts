@@ -1,6 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { db, FieldValue, Timestamp } from '../config/firebase';
 import {
+  CurrencyCode,
   normalizeCurrency,
   requireAdminRole,
   roundMoney,
@@ -8,6 +9,11 @@ import {
   writeAuditLog,
   writeNotification,
 } from '../utils/helpers';
+import { BatchOp, commitInChunks } from '../referrals/referralLogic';
+import {
+  processProfitShareForPerformance,
+  processProfitShareRevision,
+} from '../referrals/referralService';
 
 const PERFORMANCE_ROLES = ['super_admin', 'investment_manager'] as const;
 
@@ -98,15 +104,25 @@ export const approveDailyPerformance = onCall(async (request) => {
     .get();
 
   const nowTs = Timestamp.now();
-  const batch = db.batch();
+  const ops: BatchOp[] = [];
 
-  batch.update(recRef, {
-    status: 'approved',
-    approvedBy: uid,
-    approvedAt: nowTs,
+  ops.push({
+    type: 'update',
+    ref: recRef,
+    data: {
+      status: 'approved',
+      approvedBy: uid,
+      approvedAt: nowTs,
+    },
   });
 
   const affectedUsers = new Set<string>();
+  const approvedItems: Array<{
+    userId: string;
+    investmentId: string;
+    impact: number;
+    currency: CurrencyCode;
+  }> = [];
 
   for (const invDoc of activeInvestments.docs) {
     const inv = invDoc.data();
@@ -116,28 +132,42 @@ export const approveDailyPerformance = onCall(async (request) => {
     const impact = calculateInvestorImpact(currentEquity, dailyPercentage);
 
     affectedUsers.add(userId);
-
-    const invPerfRef = db.collection('investor_performance').doc();
-    batch.set(invPerfRef, {
+    approvedItems.push({
       userId,
       investmentId: invDoc.id,
-      investmentReference: inv.reference,
-      performanceRecordId: recordId,
-      packageId,
-      packageName,
-      tradingDate,
-      dailyPercentage,
-      investmentImpactAmount: impact,
+      impact,
       currency,
-      status: 'approved',
-      notes,
-      createdAt: nowTs,
     });
 
-    batch.update(invDoc.ref, {
-      currentEquity: FieldValue.increment(impact),
-      reportedProfitLoss: FieldValue.increment(impact),
-      updatedAt: nowTs,
+    const invPerfRef = db.collection('investor_performance').doc();
+    ops.push({
+      type: 'set',
+      ref: invPerfRef,
+      data: {
+        userId,
+        investmentId: invDoc.id,
+        investmentReference: inv.reference,
+        performanceRecordId: recordId,
+        packageId,
+        packageName,
+        tradingDate,
+        dailyPercentage,
+        investmentImpactAmount: impact,
+        currency,
+        status: 'approved',
+        notes,
+        createdAt: nowTs,
+      },
+    });
+
+    ops.push({
+      type: 'update',
+      ref: invDoc.ref,
+      data: {
+        currentEquity: FieldValue.increment(impact),
+        reportedProfitLoss: FieldValue.increment(impact),
+        updatedAt: nowTs,
+      },
     });
 
     const walletRef = db.collection('wallets').doc(userId);
@@ -153,10 +183,24 @@ export const approveDailyPerformance = onCall(async (request) => {
     if (impact > 0) {
       walletUpdate[eligibleField] = FieldValue.increment(impact);
     }
-    batch.set(walletRef, walletUpdate, { merge: true });
+    ops.push({
+      type: 'set',
+      ref: walletRef,
+      data: walletUpdate,
+      options: { merge: true },
+    });
   }
 
-  await batch.commit();
+  await commitInChunks(db, ops);
+
+  // Company-funded referral profit-share credit (never deducts from investor profit/wallet).
+  const profitShareSummary = await processProfitShareForPerformance({
+    performanceRecordId: recordId,
+    packageId,
+    packageName,
+    tradingDate,
+    approvedItems,
+  });
 
   await Promise.all([
     ...Array.from(affectedUsers).map((userId) =>
@@ -184,11 +228,20 @@ export const approveDailyPerformance = onCall(async (request) => {
       action: 'performance_approved',
       targetCollection: 'performance_records',
       targetId: recordId,
-      metadata: { packageId, dailyPercentage, investmentsCount: activeInvestments.size },
+      metadata: {
+        packageId,
+        dailyPercentage,
+        investmentsCount: activeInvestments.size,
+        profitShareProcessed: profitShareSummary.processed,
+      },
     }),
   ]);
 
-  return { approved: true, investmentsUpdated: activeInvestments.size };
+  return {
+    approved: true,
+    investmentsUpdated: activeInvestments.size,
+    profitShareProcessed: profitShareSummary.processed,
+  };
 });
 
 export const reviseDailyPerformance = onCall(async (request) => {
@@ -229,19 +282,31 @@ export const reviseDailyPerformance = onCall(async (request) => {
     .where('performanceRecordId', '==', recordId)
     .get();
 
-  const batch = db.batch();
-  batch.set(revisionRef, {
-    tradingDate,
-    packageId,
-    packageName,
-    dailyPercentage: newDailyPercentage,
-    status: 'revised',
-    notes: data.notes?.trim() ?? `Revision of ${recordId}`,
-    submittedBy: uid,
-    approvedBy: uid,
-    revisionOf: recordId,
-    createdAt: nowTs,
+  const ops: BatchOp[] = [];
+  ops.push({
+    type: 'set',
+    ref: revisionRef,
+    data: {
+      tradingDate,
+      packageId,
+      packageName,
+      dailyPercentage: newDailyPercentage,
+      status: 'revised',
+      notes: data.notes?.trim() ?? `Revision of ${recordId}`,
+      submittedBy: uid,
+      approvedBy: uid,
+      revisionOf: recordId,
+      createdAt: nowTs,
+    },
   });
+
+  const revisedItems: Array<{
+    userId: string;
+    investmentId: string;
+    oldImpact: number;
+    newImpact: number;
+    currency: CurrencyCode;
+  }> = [];
 
   for (const impactDoc of priorImpacts.docs) {
     const imp = impactDoc.data();
@@ -254,46 +319,72 @@ export const reviseDailyPerformance = onCall(async (request) => {
     const newImpact = calculateInvestorImpact(baseEquity, newDailyPercentage);
     const deltaImpact = roundMoney(newImpact - oldImpact);
 
-    const revImpactRef = db.collection('investor_performance').doc();
-    batch.set(revImpactRef, {
+    revisedItems.push({
       userId,
       investmentId,
-      investmentReference: imp.investmentReference,
-      performanceRecordId: revisionRef.id,
-      revisionOfRecordId: recordId,
-      packageId,
-      packageName,
-      tradingDate,
-      dailyPercentage: newDailyPercentage,
-      investmentImpactAmount: deltaImpact,
+      oldImpact,
+      newImpact,
       currency,
-      status: 'revised',
-      notes: data.notes?.trim() ?? null,
-      createdAt: nowTs,
+    });
+
+    const revImpactRef = db.collection('investor_performance').doc();
+    ops.push({
+      type: 'set',
+      ref: revImpactRef,
+      data: {
+        userId,
+        investmentId,
+        investmentReference: imp.investmentReference,
+        performanceRecordId: revisionRef.id,
+        revisionOfRecordId: recordId,
+        packageId,
+        packageName,
+        tradingDate,
+        dailyPercentage: newDailyPercentage,
+        investmentImpactAmount: deltaImpact,
+        currency,
+        status: 'revised',
+        notes: data.notes?.trim() ?? null,
+        createdAt: nowTs,
+      },
     });
 
     if (deltaImpact !== 0) {
-      batch.update(db.collection('investments').doc(investmentId), {
-        currentEquity: FieldValue.increment(deltaImpact),
-        reportedProfitLoss: FieldValue.increment(deltaImpact),
-        updatedAt: nowTs,
+      ops.push({
+        type: 'update',
+        ref: db.collection('investments').doc(investmentId),
+        data: {
+          currentEquity: FieldValue.increment(deltaImpact),
+          reportedProfitLoss: FieldValue.increment(deltaImpact),
+          updatedAt: nowTs,
+        },
       });
 
       const equityField = currency === 'NGN' ? 'currentEquityNgn' : 'currentEquityUsd';
       const plField = currency === 'NGN' ? 'reportedProfitLossNgn' : 'reportedProfitLossUsd';
-      batch.set(
-        db.collection('wallets').doc(userId),
-        {
+      ops.push({
+        type: 'set',
+        ref: db.collection('wallets').doc(userId),
+        data: {
           [equityField]: FieldValue.increment(deltaImpact),
           [plField]: FieldValue.increment(deltaImpact),
           updatedAt: nowTs,
         },
-        { merge: true }
-      );
+        options: { merge: true },
+      });
     }
   }
 
-  await batch.commit();
+  await commitInChunks(db, ops);
+
+  await processProfitShareRevision({
+    originalRecordId: recordId,
+    revisionRecordId: revisionRef.id,
+    packageId,
+    packageName,
+    tradingDate,
+    revisedItems,
+  });
 
   await writeAuditLog({
     actorId: uid,

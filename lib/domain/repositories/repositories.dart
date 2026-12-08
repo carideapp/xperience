@@ -17,9 +17,11 @@ abstract interface class AuthRepository {
     required String phoneNumber,
     required String country,
     required String password,
+    String? referralCode,
   });
 
   Future<void> sendEmailVerification();
+  Future<void> verifyEmailOtp(String otpCode);
   Future<bool> checkEmailVerified();
   Future<void> sendPhoneOtp(String phoneNumber);
   Future<void> verifyPhoneOtp(String otpCode);
@@ -52,8 +54,9 @@ abstract interface class PackageSubscriptionRepository {
   Stream<List<PackageConfig>> watchPackages();
   Stream<SubscriptionRecord?> watchActiveSubscription();
   Stream<List<SubscriptionRecord>> watchSubscriptionHistory();
+  Stream<PlatformConfig?> watchPlatformConfig();
   Future<PlatformConfig?> getPlatformConfig();
-  Future<({String paymentUrl, String reference})> initiateSubscriptionPayment({
+  Future<SubscriptionPaymentResult> initiateSubscriptionPayment({
     required String packageId,
     required AppCurrency currency,
     required String paymentMethod,
@@ -63,13 +66,15 @@ abstract interface class PackageSubscriptionRepository {
 
 abstract interface class WalletRepository {
   Stream<WalletSummary?> watchWalletSummary();
+  Stream<VirtualAccount?> watchVirtualAccount();
+  Future<VirtualAccount> generateVirtualAccount({required String bvn});
   Stream<List<WalletTransaction>> watchTransactions({
     AppCurrency? currency,
     TransactionType? type,
     TransactionStatus? status,
   });
   Future<WalletTransaction?> getTransactionById(String id);
-  Future<({String paymentUrl, String reference})> initiateDeposit({
+  Future<DepositInitiationResult> initiateDeposit({
     required AppCurrency currency,
     required double amount,
     required String paymentMethod,
@@ -112,7 +117,17 @@ abstract interface class WithdrawalRepository {
     required String bankAccountId,
     required String transactionPin,
   });
+  Future<WithdrawalRecord> requestReferralWithdrawal({
+    required WithdrawalType type,
+    required AppCurrency currency,
+    required double amount,
+    required String bankAccountId,
+    required String transactionPin,
+  });
   Stream<List<BankAccount>> watchBankAccounts();
+  Future<List<BankDirectoryEntry>> listSupportedBanks({
+    required AppCurrency currency,
+  });
   Future<String> verifyBankAccountName({
     required String bankCode,
     required String accountNumber,
@@ -163,4 +178,28 @@ abstract interface class SecurityKycRepository {
     String? backFilePath,
     String? selfiePath,
   });
+}
+
+abstract interface class ReferralRepository {
+  Future<ReferralCodeValidationResult> validateReferralCode(String code);
+  Future<ReferralDashboardData> getReferralDashboard({
+    int referralsLimit = 20,
+    String? referralsCursor,
+  });
+}
+
+abstract interface class SupportRepository {
+  Stream<List<SupportConversation>> watchConversations();
+  Stream<List<SupportMessage>> watchMessages(String conversationId);
+  Future<String> createConversation({
+    required String subject,
+    required String message,
+    String? category,
+    String? reference,
+  });
+  Future<String> sendMessage({
+    required String conversationId,
+    required String message,
+  });
+  Future<void> markConversationRead(String conversationId);
 }

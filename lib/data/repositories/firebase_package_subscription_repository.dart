@@ -1,3 +1,5 @@
+import 'package:cloud_functions/cloud_functions.dart';
+
 import '../../core/utils/app_error.dart';
 import '../../domain/models/models.dart';
 import '../../domain/repositories/repositories.dart';
@@ -116,6 +118,19 @@ class FirebasePackageSubscriptionRepository
   }
 
   @override
+  Stream<PlatformConfig?> watchPlatformConfig() {
+    return _firebase.firestore
+        .collection('platform_settings')
+        .doc('global')
+        .snapshots()
+        .map((snap) {
+      final data = snap.data();
+      if (!snap.exists || data == null) return null;
+      return PlatformConfig.fromMap(data);
+    });
+  }
+
+  @override
   Future<PlatformConfig?> getPlatformConfig() async {
     try {
       final snap = await _firebase.firestore
@@ -124,38 +139,66 @@ class FirebasePackageSubscriptionRepository
           .get();
       final data = snap.data();
       if (!snap.exists || data == null) return null;
-      final methodsRaw = data['enabledPaymentMethods'];
-      return PlatformConfig(
-        paymentProviderConfigured:
-            data['paymentProviderConfigured'] as bool? ?? false,
-        ngnEnabled: data['ngnEnabled'] as bool? ?? false,
-        usdEnabled: data['usdEnabled'] as bool? ?? false,
-        enabledPaymentMethods: methodsRaw is List
-            ? methodsRaw.map((e) => e.toString()).toList()
-            : const [],
-        businessTimezone:
-            data['businessTimezone'] as String? ?? 'Africa/Lagos',
-      );
+      return PlatformConfig.fromMap(data);
     } catch (e) {
       throw AppException.from(e);
     }
   }
 
   @override
-  Future<({String paymentUrl, String reference})> initiateSubscriptionPayment({
+  Future<SubscriptionPaymentResult> initiateSubscriptionPayment({
     required String packageId,
     required AppCurrency currency,
     required String paymentMethod,
   }) async {
-    final res = await _firebase.callFunction('initiateSubscriptionPayment', {
-      'packageId': packageId,
-      'currency': currency.code,
-      'paymentMethod': paymentMethod,
-    });
-    return (
-      paymentUrl: res['paymentUrl'] as String? ?? '',
-      reference: res['reference'] as String? ?? '',
-    );
+    try {
+      final callable =
+          _firebase.functions.httpsCallable('initiateSubscriptionPayment');
+      final result = await callable.call<dynamic>({
+        'packageId': packageId,
+        'currency': currency.code,
+        'paymentMethod': 'wallet',
+      });
+      final raw = result.data;
+      final res = raw is Map
+          ? Map<String, dynamic>.from(raw)
+          : const <String, dynamic>{};
+      final reference = (res['reference'] as String? ?? '').trim();
+      final paymentUrl = (res['paymentUrl'] as String? ?? '').trim();
+      final rawSub = res['subscription'];
+      final SubscriptionRecord? subscription = rawSub is Map
+          ? SubscriptionRecord.fromMap(
+              Map<String, dynamic>.from(rawSub),
+              fallbackId: reference,
+            )
+          : null;
+      return SubscriptionPaymentResult(
+        reference: reference,
+        paymentUrl: paymentUrl,
+        subscription: subscription,
+      );
+    } on FirebaseFunctionsException catch (e) {
+      final details = e.details;
+      if (details is Map && details['code'] == 'INSUFFICIENT_WALLET_BALANCE') {
+        final map = Map<String, dynamic>.from(details);
+        final reqCurrency = map['currency'] != null
+            ? AppCurrency.fromCode(map['currency'].toString())
+            : currency;
+        throw InsufficientWalletBalanceException(
+          InsufficientWalletBalanceDetails(
+            currency: reqCurrency,
+            requiredAmount: FirebaseService.parseDouble(map['requiredAmount']),
+            availableBalance:
+                FirebaseService.parseDouble(map['availableBalance']),
+          ),
+          message: e.message ??
+              'Insufficient wallet balance to complete this subscription.',
+        );
+      }
+      throw AppException.from(e);
+    } catch (e) {
+      throw AppException.from(e);
+    }
   }
 
   @override

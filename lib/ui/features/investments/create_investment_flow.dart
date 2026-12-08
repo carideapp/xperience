@@ -46,6 +46,8 @@ class _CreateInvestmentFlowScreenState
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<InvestmentsViewModel>();
+    final colors = context.colors;
+    final typography = context.typography;
     final sub = vm.activeSubscription;
 
     // Gate: if subscription is missing/expired and we're not on an outcome screen
@@ -57,6 +59,7 @@ class _CreateInvestmentFlowScreenState
     if (!isOutcomeStep &&
         (sub == null || !sub.isActive || sub.remainingFullMonths <= 0)) {
       return XfxScaffold(
+        backgroundColor: colors.surface,
         appBar: XfxAppBar(
           title: 'Investment',
           onBack: () => Navigator.of(context).maybePop(),
@@ -64,30 +67,62 @@ class _CreateInvestmentFlowScreenState
         body: ListView(
           padding: AppSpacing.screenPadding,
           children: [
-            Text(
-              'New investment unavailable',
-              style: context.typography.sectionTitle,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            const XfxBanner(
-              variant: XfxBannerVariant.neutral,
-              message:
-                  'Your subscription has expired or your account cannot create investments. Financial records and eligible withdrawals remain accessible.',
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            if (widget.onNavigateToSubscription != null) ...[
-              XfxButton(
-                label: 'Review subscription',
-                onPressed: widget.onNavigateToSubscription,
+            XfxCard(
+              elevated: true,
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: AppSpacing.iconBadgeSize,
+                        height: AppSpacing.iconBadgeSize,
+                        decoration: BoxDecoration(
+                          color: colors.warningSurface,
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.radiusMd,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.lock_outline_rounded,
+                          size: AppSpacing.iconSm,
+                          color: colors.warning,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          'New investment unavailable',
+                          style: typography.sectionTitle,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  const XfxBanner(
+                    variant: XfxBannerVariant.neutral,
+                    message:
+                        'Your subscription has expired or your account cannot create investments. Financial records and eligible withdrawals remain accessible.',
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  if (widget.onNavigateToSubscription != null) ...[
+                    XfxButton(
+                      label: 'Review subscription',
+                      onPressed: widget.onNavigateToSubscription,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  XfxButton(
+                    label: 'View investments',
+                    variant: widget.onNavigateToSubscription != null
+                        ? XfxButtonVariant.secondary
+                        : XfxButtonVariant.primary,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                ],
               ),
-              const SizedBox(height: AppSpacing.sm),
-            ],
-            XfxButton(
-              label: 'View investments',
-              variant: widget.onNavigateToSubscription != null
-                  ? XfxButtonVariant.secondary
-                  : XfxButtonVariant.primary,
-              onPressed: () => Navigator.of(context).maybePop(),
             ),
           ],
         ),
@@ -109,6 +144,7 @@ class _CreateInvestmentFlowScreenState
     };
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: XfxAppBar(title: title, onBack: () => _handleBack(context, vm)),
       body: ListView(
         padding: AppSpacing.screenPadding,
@@ -140,6 +176,7 @@ class _CreateInvestmentFlowScreenState
               vm: vm,
             ),
           },
+          const SizedBox(height: AppSpacing.xl),
         ],
       ),
     );
@@ -173,10 +210,231 @@ class _StepIndicator extends StatelessWidget {
     final colors = context.colors;
     final typography = context.typography;
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: Text(
-        'Step $step of 5',
-        style: typography.tabLabel.copyWith(color: colors.primary),
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.accentTintSurface,
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+                ),
+                child: Text(
+                  'Step $step of 5',
+                  style: typography.captionStrong.copyWith(
+                    color: colors.primary,
+                  ),
+                ),
+              ),
+              Text(
+                '${((step / 5) * 100).round()}%',
+                style: typography.captionStrong.copyWith(
+                  color: colors.textMuted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: List.generate(5, (index) {
+              final filled = index < step;
+              return Expanded(
+                child: Container(
+                  height: AppSpacing.progressBarHeight,
+                  margin: EdgeInsets.only(
+                    right: index < 4 ? AppSpacing.xs : 0,
+                  ),
+                  decoration: BoxDecoration(
+                    color: filled ? colors.primary : colors.border,
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FlowHeroCard extends StatelessWidget {
+  const _FlowHeroCard({
+    required this.eyebrow,
+    required this.badgeLabel,
+    required this.metricLabel,
+    required this.metricValue,
+    this.chipIcon,
+    this.chipLabel,
+  });
+
+  final String eyebrow;
+  final String badgeLabel;
+  final String metricLabel;
+  final String metricValue;
+  final IconData? chipIcon;
+  final String? chipLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final typography = context.typography;
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [colors.heroGradientStart, colors.heroGradientEnd],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.cardShadow,
+            blurRadius: AppSpacing.cardShadowBlur,
+            offset: const Offset(0, AppSpacing.cardShadowOffsetY),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -AppSpacing.xxxl,
+              top: -AppSpacing.xxxl,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSpacing.huge * 3.0,
+                  height: AppSpacing.huge * 3.0,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.heroSurface,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: -AppSpacing.huge,
+              bottom: -AppSpacing.huge,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSpacing.huge * 2.4,
+                  height: AppSpacing.huge * 2.4,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.heroSurface,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          eyebrow,
+                          style: typography.captionStrong.copyWith(
+                            color: colors.heroTextMuted,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.heroAccent,
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.radiusPill,
+                          ),
+                        ),
+                        child: Text(
+                          badgeLabel,
+                          style: typography.captionStrong.copyWith(
+                            color: colors.onHeroAccent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    metricLabel,
+                    style: typography.bodyMuted.copyWith(
+                      color: colors.heroTextMuted,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      metricValue,
+                      style: typography.financialHero.copyWith(
+                        color: colors.onPrimary,
+                      ),
+                    ),
+                  ),
+                  if (chipLabel != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.xs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.heroSurface,
+                        borderRadius: BorderRadius.circular(
+                          AppSpacing.radiusPill,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (chipIcon != null) ...[
+                            Icon(
+                              chipIcon,
+                              size: AppSpacing.iconXs,
+                              color: colors.heroAccent,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                          ],
+                          Flexible(
+                            child: Text(
+                              chipLabel!,
+                              style: typography.captionStrong.copyWith(
+                                color: colors.onPrimary,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -190,17 +448,23 @@ class _PackageSelectionStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+    final typography = context.typography;
     final sub = vm.activeSubscription!;
     final packages = vm.packages;
     final selected = vm.selectedPackage;
 
     if (packages.isEmpty) {
-      return XfxStateView(
-        kind: XfxStateKind.unavailable,
-        title: 'Packages unavailable',
-        message: 'Investment packages have not been configured yet.',
-        actionLabel: 'Back to investments',
-        onAction: () => Navigator.of(context).maybePop(),
+      return XfxCard(
+        elevated: true,
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: XfxStateView(
+          kind: XfxStateKind.unavailable,
+          title: 'Packages unavailable',
+          message: 'Investment packages have not been configured yet.',
+          actionLabel: 'Back to investments',
+          onAction: () => Navigator.of(context).maybePop(),
+        ),
       );
     }
 
@@ -210,6 +474,18 @@ class _PackageSelectionStep extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _StepIndicator(step: 1),
+        _FlowHeroCard(
+          eyebrow: 'Active subscription',
+          badgeLabel:
+              '${sub.remainingFullMonths} ${sub.remainingFullMonths == 1 ? 'month' : 'months'} left',
+          metricLabel: 'Subscribed package',
+          metricValue: sub.packageName,
+          chipIcon: Icons.event_available_rounded,
+          chipLabel: 'Expires ${AppFormatters.formatDate(sub.expiryDate)}',
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Text('Available packages', style: typography.sectionTitle),
+        const SizedBox(height: AppSpacing.md),
         ...packages.map((pkg) {
           final isSubscribed = pkg.id == sub.packageId;
           final isSelected = selected?.id == pkg.id;
@@ -220,17 +496,70 @@ class _PackageSelectionStep extends StatelessWidget {
               ? 'Active subscription · Expires ${AppFormatters.formatDate(sub.expiryDate)}'
               : 'Subscribe before creating a ${pkg.name} investment';
 
-          return XfxKeyValueRow(
-            label: pkg.name,
-            subtitle: subtitle,
-            value: statusText,
-            valueColor: isSelected
-                ? context.colors.primary
-                : context.colors.textSecondary,
-            onTap: isSubscribed ? () => vm.selectPackage(pkg) : null,
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: XfxCard(
+              elevated: true,
+              onTap: isSubscribed ? () => vm.selectPackage(pkg) : null,
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
+                children: [
+                  Container(
+                    width: AppSpacing.iconBadgeSize,
+                    height: AppSpacing.iconBadgeSize,
+                    decoration: BoxDecoration(
+                      color: isSubscribed
+                          ? colors.accentTintSurface
+                          : colors.surface,
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      isSelected
+                          ? Icons.check_circle_rounded
+                          : isSubscribed
+                              ? Icons.workspace_premium_outlined
+                              : Icons.lock_outline_rounded,
+                      size: AppSpacing.iconSm,
+                      color: isSubscribed ? colors.primary : colors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          pkg.name,
+                          style: typography.cardTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          subtitle,
+                          style: typography.caption,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  XfxStatusBadge(
+                    label: statusText,
+                    tone: isSelected
+                        ? XfxBadgeTone.primary
+                        : isSubscribed
+                            ? XfxBadgeTone.success
+                            : XfxBadgeTone.neutral,
+                  ),
+                ],
+              ),
+            ),
           );
         }),
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: AppSpacing.xs),
         XfxBanner(
           variant: XfxBannerVariant.neutral,
           message:
@@ -283,23 +612,50 @@ class _AmountEntryStep extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _StepIndicator(step: 2),
-        XfxTextField(
-          label: 'Amount · ${currency.code}',
-          controller: controller,
-          prefixText: currency.symbol,
-          hint: '0.00',
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-          ],
-          onChanged: vm.setAmountInput,
+        _FlowHeroCard(
+          eyebrow: vm.selectedPackage?.name ?? 'Investment allocation',
+          badgeLabel: currency.code,
+          metricLabel: 'Available ${currency.code} wallet',
+          metricValue: AppFormatters.formatCurrency(
+            available,
+            currency: currency,
+            decimalDigits: 0,
+          ),
+          chipIcon: Icons.account_balance_wallet_outlined,
+          chipLabel:
+              'Balance after allocation: ${AppFormatters.formatCurrency(after, currency: currency, decimalDigits: 0)}',
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        XfxCard(
+          elevated: true,
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              XfxTextField(
+                label: 'Amount · ${currency.code}',
+                controller: controller,
+                prefixText: currency.symbol,
+                hint: '0.00',
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                ],
+                onChanged: vm.setAmountInput,
+              ),
+              if (validationError != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  validationError,
+                  style: typography.bodyMuted.copyWith(color: colors.error),
+                ),
+              ],
+            ],
+          ),
         ),
         if (validationError != null) ...[
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            validationError,
-            style: typography.bodyMuted.copyWith(color: colors.error),
-          ),
           if (sub != null &&
               vm.selectedPackage != null &&
               vm.selectedPackage!.availableDurationsMonths.any(
@@ -329,21 +685,33 @@ class _AmountEntryStep extends StatelessWidget {
             ),
           ],
         ] else ...[
-          const SizedBox(height: AppSpacing.md),
-          XfxKeyValueRow(
-            label: 'Available ${currency.code} wallet',
-            value: AppFormatters.formatCurrency(
-              available,
-              currency: currency,
-              decimalDigits: 0,
-            ),
-          ),
-          XfxKeyValueRow(
-            label: 'Balance after allocation',
-            value: AppFormatters.formatCurrency(
-              after,
-              currency: currency,
-              decimalDigits: 0,
+          const SizedBox(height: AppSpacing.lg),
+          XfxCard(
+            elevated: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Wallet summary', style: typography.cardTitle),
+                const SizedBox(height: AppSpacing.sm),
+                XfxKeyValueRow(
+                  label: 'Available ${currency.code} wallet',
+                  value: AppFormatters.formatCurrency(
+                    available,
+                    currency: currency,
+                    decimalDigits: 0,
+                  ),
+                ),
+                XfxKeyValueRow(
+                  label: 'Balance after allocation',
+                  value: AppFormatters.formatCurrency(
+                    after,
+                    currency: currency,
+                    decimalDigits: 0,
+                  ),
+                  showDivider: false,
+                ),
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -381,17 +749,22 @@ class _DurationSelectionStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final typography = context.typography;
     final sub = vm.activeSubscription!;
     final pkg = vm.selectedPackage;
     final durations = pkg?.availableDurationsMonths ?? const <int>[];
 
     if (durations.isEmpty) {
-      return XfxStateView(
-        kind: XfxStateKind.unavailable,
-        title: 'Durations not configured',
-        message: 'No investment durations are available for this package yet.',
-        actionLabel: 'Back',
-        onAction: () => vm.setCreateStep(CreateInvestmentStep.amountEntry),
+      return XfxCard(
+        elevated: true,
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: XfxStateView(
+          kind: XfxStateKind.unavailable,
+          title: 'Durations not configured',
+          message: 'No investment durations are available for this package yet.',
+          actionLabel: 'Back',
+          onAction: () => vm.setCreateStep(CreateInvestmentStep.amountEntry),
+        ),
       );
     }
 
@@ -406,33 +779,96 @@ class _DurationSelectionStep extends StatelessWidget {
           message:
               '${sub.remainingFullMonths} ${sub.remainingFullMonths == 1 ? 'month remains' : 'months remain'} on your subscription · Expires ${AppFormatters.formatDate(sub.expiryDate)}',
         ),
+        const SizedBox(height: AppSpacing.lg),
+        Text('Select investment term', style: typography.sectionTitle),
         const SizedBox(height: AppSpacing.md),
         ...durations.map((months) {
           final allowed = vm.isDurationAllowed(months);
           final isSelected = vm.selectedDurationMonths == months;
           final maturity = DateTime(now.year, now.month + months, now.day);
 
-          return XfxKeyValueRow(
-            label: '$months ${months == 1 ? 'month' : 'months'}',
-            subtitle: allowed
-                ? 'Matures ${AppFormatters.formatDate(maturity)}'
-                : 'Exceeds remaining subscription validity',
-            value: !allowed
-                ? 'Unavailable'
-                : (isSelected ? 'Selected' : 'Available'),
-            valueColor: !allowed
-                ? colors.textMuted
-                : (isSelected ? colors.primary : colors.textPrimary),
-            onTap: allowed ? () => vm.selectDuration(months) : null,
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: XfxCard(
+              elevated: true,
+              onTap: allowed ? () => vm.selectDuration(months) : null,
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
+                children: [
+                  Container(
+                    width: AppSpacing.iconBadgeSize,
+                    height: AppSpacing.iconBadgeSize,
+                    decoration: BoxDecoration(
+                      color: allowed
+                          ? colors.accentTintSurface
+                          : colors.surface,
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      isSelected
+                          ? Icons.check_circle_rounded
+                          : allowed
+                              ? Icons.calendar_month_rounded
+                              : Icons.block_rounded,
+                      size: AppSpacing.iconSm,
+                      color: allowed ? colors.primary : colors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '$months ${months == 1 ? 'month' : 'months'}',
+                          style: typography.cardTitle.copyWith(
+                            color: allowed
+                                ? colors.textPrimary
+                                : colors.textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          allowed
+                              ? 'Matures ${AppFormatters.formatDate(maturity)}'
+                              : 'Exceeds remaining subscription validity',
+                          style: typography.caption,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  XfxStatusBadge(
+                    label: !allowed
+                        ? 'Unavailable'
+                        : (isSelected ? 'Selected' : 'Available'),
+                    tone: !allowed
+                        ? XfxBadgeTone.neutral
+                        : isSelected
+                            ? XfxBadgeTone.primary
+                            : XfxBadgeTone.success,
+                  ),
+                ],
+              ),
+            ),
           );
         }),
         if (vm.estimatedMaturityDate != null) ...[
-          XfxKeyValueRow(
-            label: 'Estimated maturity',
-            value: AppFormatters.formatDate(vm.estimatedMaturityDate),
+          XfxCard(
+            elevated: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: XfxKeyValueRow(
+              label: 'Estimated maturity',
+              value: AppFormatters.formatDate(vm.estimatedMaturityDate),
+              showDivider: false,
+            ),
           ),
+          const SizedBox(height: AppSpacing.md),
         ],
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: AppSpacing.sm),
         XfxButton(
           label: 'Review investment',
           onPressed: vm.selectedDurationMonths != null
@@ -451,42 +887,65 @@ class _ReviewInvestmentStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final typography = context.typography;
     final pkg = vm.selectedPackage!;
     final currency = vm.selectedCurrency;
     final amount = vm.parsedAmount!;
     final duration = vm.selectedDurationMonths!;
     final now = DateTime.now();
     final maturity = vm.estimatedMaturityDate!;
+    final formattedAmount = AppFormatters.formatCurrency(
+      amount,
+      currency: currency,
+      decimalDigits: 0,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _StepIndicator(step: 4),
-        XfxKeyValueRow(label: 'Package', value: pkg.name),
-        XfxKeyValueRow(
-          label: 'Investment capital',
-          value: AppFormatters.formatCurrency(
-            amount,
-            currency: currency,
-            decimalDigits: 0,
+        _FlowHeroCard(
+          eyebrow: pkg.name,
+          badgeLabel: '$duration ${duration == 1 ? 'month' : 'months'}',
+          metricLabel: 'Investment capital',
+          metricValue: formattedAmount,
+          chipIcon: Icons.event_available_rounded,
+          chipLabel: 'Matures ${AppFormatters.formatDate(maturity)}',
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        XfxCard(
+          elevated: true,
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Allocation summary', style: typography.cardTitle),
+              const SizedBox(height: AppSpacing.sm),
+              XfxKeyValueRow(label: 'Package', value: pkg.name),
+              XfxKeyValueRow(
+                label: 'Investment capital',
+                value: formattedAmount,
+              ),
+              XfxKeyValueRow(label: 'Currency', value: currency.code),
+              XfxKeyValueRow(
+                label: 'Duration',
+                value: '$duration ${duration == 1 ? 'month' : 'months'}',
+              ),
+              XfxKeyValueRow(
+                label: 'Start date',
+                value: AppFormatters.formatDate(now),
+              ),
+              XfxKeyValueRow(
+                label: 'Maturity date',
+                value: AppFormatters.formatDate(maturity),
+              ),
+              XfxKeyValueRow(
+                label: 'Funding source',
+                value: '${currency.code} wallet',
+                showDivider: false,
+              ),
+            ],
           ),
-        ),
-        XfxKeyValueRow(label: 'Currency', value: currency.code),
-        XfxKeyValueRow(
-          label: 'Duration',
-          value: '$duration ${duration == 1 ? 'month' : 'months'}',
-        ),
-        XfxKeyValueRow(
-          label: 'Start date',
-          value: AppFormatters.formatDate(now),
-        ),
-        XfxKeyValueRow(
-          label: 'Maturity date',
-          value: AppFormatters.formatDate(maturity),
-        ),
-        XfxKeyValueRow(
-          label: 'Funding source',
-          value: '${currency.code} wallet',
         ),
         const SizedBox(height: AppSpacing.lg),
         const XfxBanner(
@@ -534,22 +993,39 @@ class _ConfirmInvestmentStep extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _StepIndicator(step: 5),
-        Text('Capital to allocate', style: typography.bodyMuted),
-        const SizedBox(height: AppSpacing.xs),
-        Text(formattedAmount, style: typography.financialHero),
-        const SizedBox(height: AppSpacing.md),
-        XfxKeyValueRow(
-          label: 'Package and term',
-          value:
-              '${pkg.name} · $duration ${duration == 1 ? 'month' : 'months'}',
-        ),
-        XfxKeyValueRow(
-          label: 'Maturity',
-          value: AppFormatters.formatDate(maturity),
+        _FlowHeroCard(
+          eyebrow: pkg.name,
+          badgeLabel: '$duration ${duration == 1 ? 'month' : 'months'}',
+          metricLabel: 'Capital to allocate',
+          metricValue: formattedAmount,
+          chipIcon: Icons.event_available_rounded,
+          chipLabel: 'Matures ${AppFormatters.formatDate(maturity)}',
         ),
         const SizedBox(height: AppSpacing.lg),
         XfxCard(
+          elevated: true,
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              XfxKeyValueRow(
+                label: 'Package and term',
+                value:
+                    '${pkg.name} · $duration ${duration == 1 ? 'month' : 'months'}',
+              ),
+              XfxKeyValueRow(
+                label: 'Maturity',
+                value: AppFormatters.formatDate(maturity),
+                showDivider: false,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        XfxCard(
+          elevated: true,
           onTap: () => vm.setRiskAcknowledged(!vm.riskAcknowledged),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -562,7 +1038,7 @@ class _ConfirmInvestmentStep extends StatelessWidget {
                   onChanged: (val) => vm.setRiskAcknowledged(val ?? false),
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Text(
                   'I understand the risks and confirm this allocation. $formattedAmount will move from my available ${currency.code} wallet to investment capital.',
@@ -600,6 +1076,7 @@ class _PendingAllocationStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final typography = context.typography;
     final formattedAmount = AppFormatters.formatCurrency(
       vm.parsedAmount,
@@ -607,24 +1084,43 @@ class _PendingAllocationStep extends StatelessWidget {
       decimalDigits: 0,
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Allocation is being confirmed', style: typography.sectionTitle),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          'Your $formattedAmount allocation is being checked. It is not yet an active investment. Do not submit the same request again.',
-          style: typography.bodyMuted,
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        XfxButton(
-          label: 'Check investment history',
-          onPressed: () {
-            vm.setTab(InvestmentsTab.history);
-            Navigator.of(context).maybePop();
-          },
-        ),
-      ],
+    return XfxCard(
+      elevated: true,
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: AppSpacing.iconBadgeSize,
+            height: AppSpacing.iconBadgeSize,
+            decoration: BoxDecoration(
+              color: colors.warningSurface,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              Icons.hourglass_top_rounded,
+              size: AppSpacing.iconSm,
+              color: colors.warning,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text('Allocation is being confirmed', style: typography.sectionTitle),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Your $formattedAmount allocation is being checked. It is not yet an active investment. Do not submit the same request again.',
+            style: typography.bodyMuted,
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          XfxButton(
+            label: 'Check investment history',
+            onPressed: () {
+              vm.setTab(InvestmentsTab.history);
+              Navigator.of(context).maybePop();
+            },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -641,12 +1137,16 @@ class _AllocationConfirmedStep extends StatelessWidget {
     final created = vm.createdInvestment;
 
     if (created == null) {
-      return XfxStateView(
-        kind: XfxStateKind.empty,
-        title: 'Investment submitted',
-        message: 'Check your investments list for the latest status.',
-        actionLabel: 'View investments',
-        onAction: () => Navigator.of(context).maybePop(),
+      return XfxCard(
+        elevated: true,
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: XfxStateView(
+          kind: XfxStateKind.empty,
+          title: 'Investment submitted',
+          message: 'Check your investments list for the latest status.',
+          actionLabel: 'View investments',
+          onAction: () => Navigator.of(context).maybePop(),
+        ),
       );
     }
 
@@ -665,8 +1165,39 @@ class _AllocationConfirmedStep extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Your investment is active', style: typography.sectionTitle),
-        const SizedBox(height: AppSpacing.md),
+        _FlowHeroCard(
+          eyebrow: '${created.packageName} · ${created.reference}',
+          badgeLabel: 'Active',
+          metricLabel: 'Your investment is active',
+          metricValue: formattedAmount,
+          chipIcon: Icons.event_available_rounded,
+          chipLabel:
+              '${created.durationMonths} ${created.durationMonths == 1 ? 'month' : 'months'} · Matures ${AppFormatters.formatDate(created.maturityDate)}',
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        XfxCard(
+          elevated: true,
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Confirmation details', style: typography.cardTitle),
+              const SizedBox(height: AppSpacing.sm),
+              XfxKeyValueRow(label: 'Reference', value: created.reference),
+              XfxKeyValueRow(label: 'Package', value: created.packageName),
+              XfxKeyValueRow(
+                label: 'Maturity date',
+                value: AppFormatters.formatDate(created.maturityDate),
+              ),
+              XfxKeyValueRow(
+                label: 'Available wallet balance',
+                value: formattedAvailable,
+                showDivider: false,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
         XfxBanner(
           variant: XfxBannerVariant.neutral,
           message:
@@ -705,54 +1236,75 @@ class _AllocationFailedStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final typography = context.typography;
     final err = vm.submissionError;
     final isTimeoutOrNetwork =
         err?.kind == AppErrorKind.network || err?.kind == AppErrorKind.timeout;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          isTimeoutOrNetwork
-              ? 'Investment not submitted'
-              : 'Allocation was not completed',
-          style: typography.sectionTitle,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          err?.message ??
-              'Your investment was not created. Your available funds remain in your ${vm.selectedCurrency.code} wallet. Check history before retrying.',
-          style: typography.bodyMuted,
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        if (isTimeoutOrNetwork) ...[
-          XfxButton(
-            label: 'Check history',
-            onPressed: () {
-              vm.setTab(InvestmentsTab.history);
-              Navigator.of(context).maybePop();
-            },
+    return XfxCard(
+      elevated: true,
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: AppSpacing.iconBadgeSize,
+            height: AppSpacing.iconBadgeSize,
+            decoration: BoxDecoration(
+              color: colors.errorSurface,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              Icons.error_outline_rounded,
+              size: AppSpacing.iconSm,
+              color: colors.error,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            isTimeoutOrNetwork
+                ? 'Investment not submitted'
+                : 'Allocation was not completed',
+            style: typography.sectionTitle,
           ),
           const SizedBox(height: AppSpacing.sm),
-          XfxButton(
-            label: 'View investments',
-            variant: XfxButtonVariant.secondary,
-            onPressed: () => Navigator.of(context).maybePop(),
+          Text(
+            err?.message ??
+                'Your investment was not created. Your available funds remain in your ${vm.selectedCurrency.code} wallet. Check history before retrying.',
+            style: typography.bodyMuted,
           ),
-        ] else ...[
-          XfxButton(
-            label: 'Review amount',
-            onPressed: () => vm.setCreateStep(CreateInvestmentStep.amountEntry),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          XfxButton(
-            label: 'View investments',
-            variant: XfxButtonVariant.secondary,
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
+          const SizedBox(height: AppSpacing.xl),
+          if (isTimeoutOrNetwork) ...[
+            XfxButton(
+              label: 'Check history',
+              onPressed: () {
+                vm.setTab(InvestmentsTab.history);
+                Navigator.of(context).maybePop();
+              },
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            XfxButton(
+              label: 'View investments',
+              variant: XfxButtonVariant.secondary,
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+          ] else ...[
+            XfxButton(
+              label: 'Review amount',
+              onPressed: () =>
+                  vm.setCreateStep(CreateInvestmentStep.amountEntry),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            XfxButton(
+              label: 'View investments',
+              variant: XfxButtonVariant.secondary,
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

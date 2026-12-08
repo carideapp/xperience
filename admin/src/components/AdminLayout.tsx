@@ -1,101 +1,122 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
-  Activity,
-  BarChart3,
-  Bell,
+  ArrowDownUp,
   Briefcase,
-  CreditCard,
-  FileCheck,
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquare,
   Moon,
-  Package,
-  Percent,
   Settings,
-  Shield,
+  Share2,
   Sun,
   Users,
-  Wallet,
-  ArrowDownUp,
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { ROLE_LABELS, type AdminPermission } from '../auth/permissions';
+import { Banner } from './Banner';
 import { Button } from './Button';
 
-interface NavItem {
+export interface PrimaryNavItem {
   to: string;
   label: string;
-  permission: AdminPermission;
+  anyOf: readonly AdminPermission[];
   icon: typeof LayoutDashboard;
 }
 
-const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
+export const PRIMARY_NAV_ITEMS: readonly PrimaryNavItem[] = [
   {
-    title: 'Overview',
-    items: [{ to: '/', label: 'Dashboard', permission: 'view_overview', icon: LayoutDashboard }],
+    to: '/',
+    label: 'Dashboard Overview',
+    anyOf: ['view_overview'],
+    icon: LayoutDashboard,
   },
   {
-    title: 'Investor Management',
-    items: [
-      { to: '/investors', label: 'Investors', permission: 'view_investors', icon: Users },
-      { to: '/kyc', label: 'KYC Queue', permission: 'review_kyc', icon: FileCheck },
+    to: '/users',
+    label: 'Users',
+    anyOf: ['view_investors', 'review_kyc'],
+    icon: Users,
+  },
+  {
+    to: '/investments',
+    label: 'Investments & Trading',
+    anyOf: ['view_investments', 'submit_performance', 'view_subscriptions'],
+    icon: Briefcase,
+  },
+  {
+    to: '/withdrawals',
+    label: 'Withdrawals',
+    anyOf: ['manage_withdrawals', 'view_finance'],
+    icon: ArrowDownUp,
+  },
+  {
+    to: '/support',
+    label: 'Support',
+    anyOf: ['view_support'],
+    icon: MessageSquare,
+  },
+  {
+    to: '/referrals',
+    label: 'Referrals',
+    anyOf: ['view_referrals'],
+    icon: Share2,
+  },
+  {
+    to: '/settings',
+    label: 'Settings',
+    anyOf: [
+      'manage_platform_settings',
+      'manage_packages',
+      'view_referrals',
+      'manage_referrals',
+      'view_commissions',
+      'manage_admins',
+      'view_provider_status',
+      'view_audit_logs',
     ],
-  },
-  {
-    title: 'Packages & Subscriptions',
-    items: [
-      { to: '/packages', label: 'Packages', permission: 'manage_packages', icon: Package },
-      { to: '/subscriptions', label: 'Subscriptions', permission: 'view_subscriptions', icon: CreditCard },
-    ],
-  },
-  {
-    title: 'Investment Operations',
-    items: [
-      { to: '/investments', label: 'Investments', permission: 'view_investments', icon: Briefcase },
-      { to: '/performance', label: 'Daily Performance', permission: 'submit_performance', icon: BarChart3 },
-    ],
-  },
-  {
-    title: 'Financial Operations',
-    items: [
-      { to: '/transactions', label: 'Transactions & Ledger', permission: 'view_finance', icon: Wallet },
-      { to: '/deposits', label: 'Deposits', permission: 'view_finance', icon: ArrowDownUp },
-      { to: '/withdrawals', label: 'Withdrawals', permission: 'manage_withdrawals', icon: ArrowDownUp },
-    ],
-  },
-  {
-    title: 'Developer Commissions',
-    items: [{ to: '/commissions', label: 'Commissions', permission: 'view_commissions', icon: Percent }],
-  },
-  {
-    title: 'Administration',
-    items: [
-      { to: '/admin-users', label: 'Admin Users & Roles', permission: 'manage_admins', icon: Shield },
-      { to: '/audit-logs', label: 'Audit Logs', permission: 'view_audit_logs', icon: Activity },
-      { to: '/notifications-status', label: 'Providers & Alerts', permission: 'view_provider_status', icon: Bell },
-      { to: '/settings', label: 'Platform Settings', permission: 'manage_platform_settings', icon: Settings },
-    ],
+    icon: Settings,
   },
 ];
 
+function formatIdleCountdown(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
 export function AdminLayout() {
-  const { user, adminRole, can, signOut } = useAuth();
+  const { user, adminRole, can, signOut, inactivityWarningSeconds, extendSession } = useAuth();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    try {
+      const saved = window.localStorage.getItem('xfx_admin_theme');
+      if (saved === 'light' || saved === 'dark') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
   });
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    try {
+      window.localStorage.setItem('xfx_admin_theme', theme);
+    } catch {
+      // ignore storage errors
+    }
   }, [theme]);
 
   const handleSignOut = async () => {
     await signOut();
     navigate('/login', { replace: true });
   };
+
+  const visibleNavItems = PRIMARY_NAV_ITEMS.filter((item) =>
+    item.anyOf.some((permission) => can(permission))
+  );
 
   return (
     <div className="admin-shell">
@@ -116,30 +137,21 @@ export function AdminLayout() {
         </div>
 
         <nav className="sidebar-nav">
-          {NAV_GROUPS.map((group) => {
-            const visible = group.items.filter((item) => can(item.permission));
-            if (visible.length === 0) return null;
+          {visibleNavItems.map((item) => {
+            const Icon = item.icon;
             return (
-              <div key={group.title}>
-                <div className="sidebar-group-title">{group.title}</div>
-                {visible.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      end={item.to === '/'}
-                      onClick={() => setSidebarOpen(false)}
-                      className={({ isActive }) =>
-                        `sidebar-link ${isActive ? 'active' : ''}`
-                      }
-                    >
-                      <Icon size={16} />
-                      <span>{item.label}</span>
-                    </NavLink>
-                  );
-                })}
-              </div>
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === '/'}
+                onClick={() => setSidebarOpen(false)}
+                className={({ isActive }) =>
+                  `sidebar-link ${isActive ? 'active' : ''}`
+                }
+              >
+                <Icon size={16} />
+                <span>{item.label}</span>
+              </NavLink>
             );
           })}
         </nav>
@@ -189,6 +201,23 @@ export function AdminLayout() {
         </header>
 
         <main className="admin-content">
+          {inactivityWarningSeconds !== null && (
+            <Banner
+              tone="warning"
+              title="Session expiring due to inactivity"
+              message={`You will be automatically signed out in ${formatIdleCountdown(inactivityWarningSeconds)}.`}
+              action={
+                <div className="toolbar-group">
+                  <Button size="sm" variant="primary" onClick={extendSession}>
+                    Stay Signed In
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={handleSignOut}>
+                    Sign Out
+                  </Button>
+                </div>
+              }
+            />
+          )}
           <Outlet />
         </main>
       </div>

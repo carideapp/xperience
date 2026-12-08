@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../core/utils/formatters.dart';
+import 'virtual_account.dart';
 
 /// Separate currency wallet balances and allocated totals.
 /// Never combines NGN and USD.
@@ -82,6 +83,8 @@ enum TransactionType {
   investmentLoss,
   profitWithdrawal,
   capitalWithdrawal,
+  directReferralWithdrawal,
+  profitShareWithdrawal,
   depositReversal,
   withdrawalReversal,
   manualAdjustment,
@@ -148,4 +151,21 @@ class WalletTransaction extends Equatable {
         relatedEntityId,
         relatedEntityLabel,
       ];
+}
+
+/// Server-returned deposit initiation payload. Contains either a hosted
+/// [paymentUrl] or one-time dynamic [bankTransfer] account instructions.
+class DepositInitiationResult extends Equatable {
+  const DepositInitiationResult({
+    required this.paymentUrl,
+    required this.reference,
+    this.bankTransfer,
+  });
+
+  final String paymentUrl;
+  final String reference;
+  final BankTransferInstructions? bankTransfer;
+
+  @override
+  List<Object?> get props => [paymentUrl, reference, bankTransfer];
 }

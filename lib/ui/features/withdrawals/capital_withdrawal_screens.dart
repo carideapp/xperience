@@ -20,30 +20,47 @@ class CapitalSelectionScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<WithdrawalsViewModel>();
-    final typography = context.typography;
+    final colors = context.colors;
+    final currency = vm.selectedCurrency;
     final matured = vm.maturedInvestmentsForSelectedCurrency;
+    final maturedTotal = vm.maturedCapitalTotalForSelectedCurrency;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: Padding(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Withdraw matured capital', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Choose a matured investment to withdraw its eligible remaining capital.',
-              style: typography.bodyMuted,
+            _CapitalHeroCard(
+              icon: Icons.savings_outlined,
+              title: 'Withdraw matured capital',
+              subtitle: 'Eligible matured capital · ${currency.code}',
+              amountText: maturedTotal == null
+                  ? 'Unavailable'
+                  : AppFormatters.formatCurrency(
+                      maturedTotal,
+                      currency: currency,
+                    ),
+              badgeLabel:
+                  '${matured.length} ${matured.length == 1 ? 'position' : 'positions'}',
+              footnote:
+                  'Choose a matured investment to withdraw its eligible remaining capital.',
             ),
             const SizedBox(height: AppSpacing.lg),
             Expanded(
               child: matured.isEmpty
-                  ? const XfxStateView(
-                      kind: XfxStateKind.empty,
-                      title: 'No matured investments',
-                      message:
-                          'Matured investments with eligible remaining capital will appear here.',
+                  ? XfxCard(
+                      elevated: true,
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: const XfxStateView(
+                        kind: XfxStateKind.empty,
+                        compact: true,
+                        title: 'No matured investments',
+                        message:
+                            'Matured investments with eligible remaining capital will appear here.',
+                      ),
                     )
                   : ListView.separated(
                       itemCount: matured.length,
@@ -88,55 +105,87 @@ class _MaturedInvestmentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final typography = context.typography;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        XfxCard(
-          onTap: onSelect,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return XfxCard(
+      elevated: true,
+      onTap: onSelect,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Text(
-                '${investment.packageName} · Matured',
-                style: typography.cardTitle,
+              Container(
+                width: AppSpacing.iconBadgeSize,
+                height: AppSpacing.iconBadgeSize,
+                decoration: BoxDecoration(
+                  color: colors.accentTintSurface,
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.savings_outlined,
+                  size: AppSpacing.iconSm,
+                  color: colors.primary,
+                ),
               ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                '${investment.reference}\nMatured ${AppFormatters.formatDate(investment.maturityDate)}',
-                style: typography.bodyMuted,
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${investment.packageName} · Matured',
+                      style: typography.cardTitle,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      '${investment.reference} · Matured ${AppFormatters.formatDate(investment.maturityDate)}',
+                      style: typography.caption,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              const XfxStatusBadge(
+                label: 'Matured',
+                tone: XfxBadgeTone.success,
               ),
             ],
           ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        XfxKeyValueRow(
-          label: 'Initial capital',
-          value: AppFormatters.formatCurrency(
-            investment.initialCapital,
-            currency: investment.currency,
+          const SizedBox(height: AppSpacing.md),
+          XfxKeyValueRow(
+            label: 'Initial capital',
+            value: AppFormatters.formatCurrency(
+              investment.initialCapital,
+              currency: investment.currency,
+            ),
           ),
-        ),
-        XfxKeyValueRow(
-          label: 'Eligible remaining capital',
-          value: AppFormatters.formatCurrency(
-            investment.eligibleCapitalRemaining,
-            currency: investment.currency,
+          XfxKeyValueRow(
+            label: 'Eligible remaining capital',
+            value: AppFormatters.formatCurrency(
+              investment.eligibleCapitalRemaining,
+              currency: investment.currency,
+            ),
+            showDivider: false,
           ),
-          showDivider: false,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          'Only matured, unsettled capital can be requested.',
-          style: typography.bodyMuted,
-        ),
-        const SizedBox(height: AppSpacing.md),
-        XfxButton(
-          label: 'Continue',
-          onPressed: onSelect,
-        ),
-      ],
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Only matured, unsettled capital can be requested.',
+            style: typography.caption,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          XfxButton(
+            label: 'Continue',
+            onPressed: onSelect,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -174,13 +223,15 @@ class _CapitalAmountScreenState extends State<CapitalAmountScreen> {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<WithdrawalsViewModel>();
+    final colors = context.colors;
     final typography = context.typography;
     final inv = vm.capitalDraftInvestment;
 
     if (inv == null) {
-      return const XfxScaffold(
-        appBar: XfxAppBar(showBrandTitle: true),
-        body: XfxStateView(
+      return XfxScaffold(
+        backgroundColor: colors.surface,
+        appBar: const XfxAppBar(showBrandTitle: true),
+        body: const XfxStateView(
           kind: XfxStateKind.empty,
           title: 'No investment selected',
           message: 'Go back and select a matured investment.',
@@ -194,58 +245,61 @@ class _CapitalAmountScreenState extends State<CapitalAmountScreen> {
         .clamp(0.0, inv.eligibleCapitalRemaining);
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: AppSpacing.screenPadding,
           children: [
-            Text('Capital withdrawal amount', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Withdraw from your matured investment.',
-              style: typography.bodyMuted,
+            _CapitalHeroCard(
+              icon: Icons.payments_outlined,
+              title: 'Capital withdrawal amount',
+              subtitle: 'Eligible matured capital · ${inv.currency.code}',
+              amountText: AppFormatters.formatCurrency(
+                inv.eligibleCapitalRemaining,
+                currency: inv.currency,
+              ),
+              badgeLabel: inv.currency.code,
+              footnote: 'Withdraw from your matured investment.',
             ),
             const SizedBox(height: AppSpacing.lg),
             XfxCard(
+              elevated: true,
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Eligible matured capital', style: typography.cardTitle),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    '${AppFormatters.formatCurrency(inv.eligibleCapitalRemaining, currency: inv.currency)} · ${inv.currency.code}',
-                    style: typography.bodyMuted,
+                  Text('Amount to withdraw', style: typography.cardTitle),
+                  const SizedBox(height: AppSpacing.md),
+                  XfxTextField(
+                    label: 'Withdrawal amount (${inv.currency.code})',
+                    controller: _amountController,
+                    prefixText: '${inv.currency.symbol} ',
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    validator: (v) => AppValidators.amount(
+                      v,
+                      max: inv.eligibleCapitalRemaining,
+                      currencySymbol: inv.currency.symbol,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  XfxKeyValueRow(
+                    label: 'Investment',
+                    value: inv.reference,
+                  ),
+                  XfxKeyValueRow(
+                    label: 'Remaining after request',
+                    value: AppFormatters.formatCurrency(
+                      remaining,
+                      currency: inv.currency,
+                    ),
+                    showDivider: false,
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            XfxTextField(
-              label: 'Withdrawal amount (${inv.currency.code})',
-              controller: _amountController,
-              prefixText: '${inv.currency.symbol} ',
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              validator: (v) => AppValidators.amount(
-                v,
-                max: inv.eligibleCapitalRemaining,
-                currencySymbol: inv.currency.symbol,
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            XfxKeyValueRow(
-              label: 'Investment',
-              value: inv.reference,
-            ),
-            XfxKeyValueRow(
-              label: 'Remaining after request',
-              value: AppFormatters.formatCurrency(
-                remaining,
-                currency: inv.currency,
-              ),
-              showDivider: false,
             ),
             const SizedBox(height: AppSpacing.xl),
             XfxButton(
@@ -281,12 +335,14 @@ class CapitalDestinationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<WithdrawalsViewModel>();
+    final colors = context.colors;
     final typography = context.typography;
     final inv = vm.capitalDraftInvestment;
     final currency = inv?.currency ?? vm.selectedCurrency;
     final bank = vm.capitalDraftBank ?? vm.defaultBankFor(currency);
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: ListView(
         padding: AppSpacing.screenPadding,
@@ -300,19 +356,54 @@ class CapitalDestinationScreen extends StatelessWidget {
           const SizedBox(height: AppSpacing.lg),
           if (bank != null)
             XfxCard(
-              child: Column(
+              elevated: true,
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '${bank.bankName} · ${bank.maskedNumber}',
-                    style: typography.cardTitle,
+                  Container(
+                    width: AppSpacing.iconBadgeSize,
+                    height: AppSpacing.iconBadgeSize,
+                    decoration: BoxDecoration(
+                      color: colors.accentTintSurface,
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.account_balance_outlined,
+                      size: AppSpacing.iconSm,
+                      color: colors.primary,
+                    ),
                   ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    bank.isDefault
-                        ? '${bank.accountName} · Default payout account'
-                        : bank.accountName,
-                    style: typography.bodyMuted,
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${bank.bankName} · ${bank.maskedNumber}',
+                                style: typography.cardTitle,
+                              ),
+                            ),
+                            if (bank.isDefault)
+                              const XfxStatusBadge(
+                                label: 'Default',
+                                tone: XfxBadgeTone.primary,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          bank.isDefault
+                              ? '${bank.accountName} · Default payout account'
+                              : bank.accountName,
+                          style: typography.bodyMuted,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -324,11 +415,9 @@ class CapitalDestinationScreen extends StatelessWidget {
                   'Add a verified bank account in this currency to continue.',
               variant: XfxBannerVariant.warning,
             ),
-          const SizedBox(height: AppSpacing.md),
-          XfxNavRow(
-            title: 'Change payout account',
-            subtitle: 'Choose another verified destination',
-            showDivider: false,
+          const SizedBox(height: AppSpacing.lg),
+          XfxCard(
+            elevated: true,
             onTap: () async {
               final chosen = await Navigator.of(context).push<BankAccount>(
                 MaterialPageRoute<BankAccount>(
@@ -345,8 +434,43 @@ class CapitalDestinationScreen extends StatelessWidget {
                 vm.setCapitalDraftBank(chosen);
               }
             },
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Row(
+              children: [
+                Container(
+                  width: AppSpacing.iconBadgeSize,
+                  height: AppSpacing.iconBadgeSize,
+                  decoration: BoxDecoration(
+                    color: colors.accentTintSurface,
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.swap_horiz_rounded,
+                    size: AppSpacing.iconSm,
+                    color: colors.primary,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Change payout account', style: typography.cardTitle),
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        'Choose another verified destination',
+                        style: typography.caption,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                _CapitalArrowChip(),
+              ],
+            ),
           ),
-          const SizedBox(height: AppSpacing.xxl),
+          const SizedBox(height: AppSpacing.xl),
           XfxButton(
             label: 'Review capital withdrawal',
             onPressed: bank == null
@@ -376,6 +500,7 @@ class CapitalReviewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<WithdrawalsViewModel>();
+    final colors = context.colors;
     final typography = context.typography;
     final inv = vm.capitalDraftInvestment;
     final amount = vm.capitalDraftAmount ?? 0;
@@ -383,57 +508,54 @@ class CapitalReviewScreen extends StatelessWidget {
     final bank = vm.capitalDraftBank ?? vm.defaultBankFor(currency);
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: ListView(
         padding: AppSpacing.screenPadding,
         children: [
-          Text('Review capital withdrawal', style: typography.pageTitle),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Confirm the source and destination.',
-            style: typography.bodyMuted,
+          _CapitalHeroCard(
+            icon: Icons.fact_check_outlined,
+            title: 'Review capital withdrawal',
+            subtitle: 'Matured capital withdrawal · ${currency.code}',
+            amountText: AppFormatters.formatCurrency(amount, currency: currency),
+            badgeLabel: 'Ready for PIN',
+            footnote: 'Confirm the source and destination.',
           ),
           const SizedBox(height: AppSpacing.lg),
           XfxCard(
+            elevated: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  AppFormatters.formatCurrency(amount, currency: currency),
-                  style: typography.financialMedium,
+                Text('Withdrawal summary', style: typography.cardTitle),
+                const SizedBox(height: AppSpacing.md),
+                XfxKeyValueRow(
+                  label: 'Investment',
+                  value: inv != null
+                      ? '${inv.reference} · ${inv.packageName}'
+                      : 'Unavailable',
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Matured capital withdrawal · ${currency.code}',
-                  style: typography.bodyMuted,
+                XfxKeyValueRow(
+                  label: 'Maturity date',
+                  value: AppFormatters.formatDate(inv?.maturityDate),
+                ),
+                XfxKeyValueRow(
+                  label: 'Eligible remaining capital',
+                  value: AppFormatters.formatCurrency(
+                    inv?.eligibleCapitalRemaining,
+                    currency: currency,
+                  ),
+                ),
+                XfxKeyValueRow(
+                  label: 'Destination',
+                  value: bank != null
+                      ? '${bank.bankName} · ${bank.maskedNumber}'
+                      : 'Not selected',
+                  showDivider: false,
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          XfxKeyValueRow(
-            label: 'Investment',
-            value: inv != null
-                ? '${inv.reference} · ${inv.packageName}'
-                : 'Unavailable',
-          ),
-          XfxKeyValueRow(
-            label: 'Maturity date',
-            value: AppFormatters.formatDate(inv?.maturityDate),
-          ),
-          XfxKeyValueRow(
-            label: 'Eligible remaining capital',
-            value: AppFormatters.formatCurrency(
-              inv?.eligibleCapitalRemaining,
-              currency: currency,
-            ),
-          ),
-          XfxKeyValueRow(
-            label: 'Destination',
-            value: bank != null
-                ? '${bank.bankName} · ${bank.maskedNumber}'
-                : 'Not selected',
-            showDivider: false,
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
@@ -488,6 +610,7 @@ class _CapitalAuthenticationScreenState
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<WithdrawalsViewModel>();
+    final colors = context.colors;
     final typography = context.typography;
     final inv = vm.capitalDraftInvestment;
     final currency = inv?.currency ?? vm.selectedCurrency;
@@ -495,6 +618,7 @@ class _CapitalAuthenticationScreenState
     final bank = vm.capitalDraftBank ?? vm.defaultBankFor(currency);
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: Form(
         key: _formKey,
@@ -508,42 +632,107 @@ class _CapitalAuthenticationScreenState
               style: typography.bodyMuted,
             ),
             const SizedBox(height: AppSpacing.lg),
-            XfxPinInput(
-              controller: _pinController,
-              length: 6,
-              obscureText: true,
-              label: 'Transaction PIN',
-              validator: (v) {
-                if (v == null || v.trim().length < 4) {
-                  return 'Enter your transaction PIN.';
-                }
-                return null;
-              },
-            ),
-            if (vm.isTotpEnabled) ...[
-              const SizedBox(height: AppSpacing.lg),
-              XfxPinInput(
-                controller: _totpController,
-                length: 6,
-                label: 'Authenticator code',
-                validator: AppValidators.otp,
+            XfxCard(
+              elevated: true,
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: AppSpacing.iconBadgeSize,
+                        height: AppSpacing.iconBadgeSize,
+                        decoration: BoxDecoration(
+                          color: colors.accentTintSurface,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusMd),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.lock_outline_rounded,
+                          size: AppSpacing.iconSm,
+                          color: colors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          'Security verification',
+                          style: typography.cardTitle,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  XfxPinInput(
+                    controller: _pinController,
+                    length: 6,
+                    obscureText: true,
+                    label: 'Transaction PIN',
+                    validator: (v) {
+                      if (v == null || v.trim().length < 4) {
+                        return 'Enter your transaction PIN.';
+                      }
+                      return null;
+                    },
+                  ),
+                  if (vm.isTotpEnabled) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    XfxPinInput(
+                      controller: _totpController,
+                      length: 6,
+                      label: 'Authenticator code',
+                      validator: AppValidators.otp,
+                    ),
+                  ],
+                ],
               ),
-            ],
+            ),
             const SizedBox(height: AppSpacing.lg),
             if (bank != null)
               XfxCard(
-                child: Column(
+                elevated: true,
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Confirm destination', style: typography.cardTitle),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      '${bank.bankName} · ${bank.maskedNumber}',
-                      style: typography.bodyMuted,
+                    Container(
+                      width: AppSpacing.iconBadgeSize,
+                      height: AppSpacing.iconBadgeSize,
+                      decoration: BoxDecoration(
+                        color: colors.infoSurface,
+                        borderRadius:
+                            BorderRadius.circular(AppSpacing.radiusMd),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.account_balance_outlined,
+                        size: AppSpacing.iconSm,
+                        color: colors.primary,
+                      ),
                     ),
-                    Text(
-                      '${bank.accountName} · ${AppFormatters.formatCurrency(amount, currency: currency)}',
-                      style: typography.bodyMuted,
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Confirm destination',
+                            style: typography.cardTitle,
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            '${bank.bankName} · ${bank.maskedNumber}',
+                            style: typography.body,
+                          ),
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            '${bank.accountName} · ${AppFormatters.formatCurrency(amount, currency: currency)}',
+                            style: typography.bodyMuted,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -600,48 +789,48 @@ class CapitalConfirmationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<WithdrawalsViewModel>();
+    final colors = context.colors;
     final typography = context.typography;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: ListView(
         padding: AppSpacing.screenPadding,
         children: [
-          Text('Capital request submitted', style: typography.pageTitle),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Your matured capital withdrawal is awaiting review.',
-            style: typography.bodyMuted,
+          _CapitalHeroCard(
+            icon: Icons.check_circle_outline_rounded,
+            title: 'Capital request submitted',
+            subtitle: 'Matured capital · ${record.currency.code}',
+            amountText: AppFormatters.formatCurrency(
+              record.amount,
+              currency: record.currency,
+            ),
+            badgeLabel: WithdrawalFormatters.statusLabel(record.status),
+            footnote: 'Your matured capital withdrawal is awaiting review.',
           ),
           const SizedBox(height: AppSpacing.lg),
           XfxCard(
+            elevated: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  AppFormatters.formatCurrency(
-                    record.amount,
-                    currency: record.currency,
-                  ),
-                  style: typography.financialMedium,
+                Text('Request details', style: typography.cardTitle),
+                const SizedBox(height: AppSpacing.md),
+                XfxKeyValueRow(
+                  label: 'Reference',
+                  value: record.reference,
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Matured capital · ${WithdrawalFormatters.statusLabel(record.status)}',
-                  style: typography.bodyMuted,
+                XfxKeyValueRow(
+                  label: 'Related investment',
+                  value: investmentReference ??
+                      record.investmentId ??
+                      'Unavailable',
+                  showDivider: false,
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          XfxKeyValueRow(
-            label: 'Reference',
-            value: record.reference,
-          ),
-          XfxKeyValueRow(
-            label: 'Related investment',
-            value: investmentReference ?? record.investmentId ?? 'Unavailable',
-            showDivider: false,
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
@@ -663,6 +852,210 @@ class CapitalConfirmationScreen extends StatelessWidget {
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CapitalHeroCard extends StatelessWidget {
+  const _CapitalHeroCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.amountText,
+    required this.badgeLabel,
+    required this.footnote,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String amountText;
+  final String badgeLabel;
+  final String footnote;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final typography = context.typography;
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            colors.heroGradientStart,
+            colors.heroGradientEnd,
+          ],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.cardShadow,
+            blurRadius: AppSpacing.cardShadowBlur,
+            offset: const Offset(0, AppSpacing.cardShadowOffsetY),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -AppSpacing.xxxl,
+              top: -AppSpacing.xxxl,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSpacing.huge * 3.0,
+                  height: AppSpacing.huge * 3.0,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.heroSurface,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: -AppSpacing.huge,
+              bottom: -AppSpacing.huge,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSpacing.huge * 2.2,
+                  height: AppSpacing.huge * 2.2,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.heroSurface,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: AppSpacing.iconBadgeSize,
+                        height: AppSpacing.iconBadgeSize,
+                        decoration: BoxDecoration(
+                          color: colors.heroSurface,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusMd),
+                          border: Border.all(
+                            color: colors.heroBorder,
+                            width: AppSpacing.borderHairline,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          icon,
+                          size: AppSpacing.iconSm,
+                          color: colors.onPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: typography.cardTitle.copyWith(
+                            color: colors.onPrimary,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.heroAccent,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusPill),
+                        ),
+                        child: Text(
+                          badgeLabel,
+                          style: typography.captionStrong.copyWith(
+                            color: colors.onHeroAccent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    subtitle,
+                    style: typography.bodyMuted.copyWith(
+                      color: colors.heroTextMuted,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      amountText,
+                      style: typography.financialHero.copyWith(
+                        color: colors.onPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.heroSurface,
+                      borderRadius:
+                          BorderRadius.circular(AppSpacing.radiusPill),
+                    ),
+                    child: Text(
+                      footnote,
+                      style: typography.caption.copyWith(
+                        color: colors.heroTextMuted,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CapitalArrowChip extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return Container(
+      width: AppSpacing.avatarSm,
+      height: AppSpacing.avatarSm,
+      decoration: BoxDecoration(
+        color: colors.surface,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: colors.border,
+          width: AppSpacing.borderHairline,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.north_east_rounded,
+        size: AppSpacing.iconXs,
+        color: colors.textPrimary,
       ),
     );
   }

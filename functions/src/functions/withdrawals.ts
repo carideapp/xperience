@@ -15,6 +15,51 @@ import {
   writeNotification,
 } from '../utils/helpers';
 import { buildTransactionalEmailHtml, sendResendEmailSafe } from '../notifications/resend';
+import {
+  applyWalletReservation,
+  isReferralWithdrawalAllowed,
+  normalizeReferralBucket,
+} from '../referrals/referralLogic';
+
+type WithdrawalRequestType = 'profit' | 'capital' | 'direct_referral' | 'profit_share';
+
+function parseWithdrawalType(raw: unknown): WithdrawalRequestType | null {
+  if (
+    raw === 'profit' ||
+    raw === 'capital' ||
+    raw === 'direct_referral' ||
+    raw === 'profit_share'
+  ) {
+    return raw;
+  }
+  return null;
+}
+
+function withdrawalTypeLabel(type: WithdrawalRequestType): string {
+  switch (type) {
+    case 'profit':
+      return 'Profit';
+    case 'capital':
+      return 'Capital';
+    case 'direct_referral':
+      return 'Direct Referral';
+    case 'profit_share':
+      return 'Profit Share';
+  }
+}
+
+function withdrawalTxType(type: WithdrawalRequestType): string {
+  switch (type) {
+    case 'profit':
+      return 'profitWithdrawal';
+    case 'capital':
+      return 'capitalWithdrawal';
+    case 'direct_referral':
+      return 'directReferralWithdrawal';
+    case 'profit_share':
+      return 'profitShareWithdrawal';
+  }
+}
 
 export const getWithdrawalWindowStatus = onCall(async (request) => {
   requireAuth(request);
@@ -35,9 +80,12 @@ export const requestWithdrawal = onCall(
       transactionPin?: string;
     };
 
-    const withdrawalType = data.type === 'capital' ? 'capital' : data.type === 'profit' ? 'profit' : null;
+    const withdrawalType = parseWithdrawalType(data.type);
     if (!withdrawalType) {
-      throw new HttpsError('invalid-argument', 'Withdrawal type must be profit or capital.');
+      throw new HttpsError(
+        'invalid-argument',
+        'Withdrawal type must be profit, capital, direct_referral, or profit_share.'
+      );
     }
 
     const amount = roundMoney(Number(data.amount));
@@ -84,6 +132,21 @@ export const requestWithdrawal = onCall(
           'Profit withdrawals are only permitted during the configured Saturday window.'
         );
       }
+    } else if (withdrawalType === 'direct_referral' || withdrawalType === 'profit_share') {
+      const windowStatus = evaluateSaturdayWindow(now, settings);
+      const allowedCheck = isReferralWithdrawalAllowed(withdrawalType, {
+        configured: windowStatus.isConfigured,
+        isOpen: windowStatus.isOpen,
+        message: windowStatus.isConfigured
+          ? 'Profit share withdrawals are only permitted during the configured Saturday window.'
+          : 'Withdrawal window is not configured yet.',
+      });
+      if (!allowedCheck.allowed) {
+        throw new HttpsError(
+          'failed-precondition',
+          allowedCheck.reason ?? 'Withdrawal is not currently permitted.'
+        );
+      }
     }
 
     const bankSnap = await db.collection('bank_accounts').doc(bankAccountId).get();
@@ -117,75 +180,111 @@ export const requestWithdrawal = onCall(
     const withdrawalRef = db.collection('withdrawals').doc();
     const txRef = db.collection('wallet_transactions').doc(reference);
     const walletRef = db.collection('wallets').doc(uid);
+    const referralWalletRef = db.collection('referral_wallets').doc(uid);
+    const referralTxRef = db.collection('referral_wallet_transactions').doc(reference);
 
     const last4 = String(bank.accountNumber ?? '').slice(-4);
     const destinationSummary = `${bank.bankName} · •••• ${last4}`;
+    const typeLabel = withdrawalTypeLabel(withdrawalType);
 
     await db.runTransaction(async (trx) => {
-      const walletSnap = await trx.get(walletRef);
-      if (!walletSnap.exists) {
-        throw new HttpsError('failed-precondition', 'Wallet not initialized.');
-      }
-      const wallet = walletSnap.data()!;
-      const pendingField = currency === 'NGN' ? 'pendingWithdrawalsNgn' : 'pendingWithdrawalsUsd';
-
-      if (withdrawalType === 'profit') {
-        const eligibleField = currency === 'NGN' ? 'eligibleProfitNgn' : 'eligibleProfitUsd';
-        const eligibleProfit = Number(wallet[eligibleField] ?? 0);
-        if (eligibleProfit + 0.0001 < amount) {
-          throw new HttpsError('failed-precondition', `Insufficient eligible ${currency} profit.`);
+      if (withdrawalType === 'direct_referral' || withdrawalType === 'profit_share') {
+        const refWalletSnap = await trx.get(referralWalletRef);
+        if (!refWalletSnap.exists) {
+          throw new HttpsError('failed-precondition', 'Referral wallet not initialized.');
         }
-        trx.update(walletRef, {
-          [eligibleField]: FieldValue.increment(-amount),
-          [pendingField]: FieldValue.increment(amount),
+        const refWallet = refWalletSnap.data()!;
+        const bucketKey =
+          withdrawalType === 'direct_referral' ? 'directReferral' : 'profitShare';
+        const currentBucket = normalizeReferralBucket(refWallet[bucketKey]);
+        const reservation = applyWalletReservation(currentBucket, currency, amount);
+        if (!reservation.ok) {
+          throw new HttpsError('failed-precondition', reservation.reason);
+        }
+
+        trx.update(referralWalletRef, {
+          [bucketKey]: reservation.bucket,
           updatedAt: nowTs,
+        });
+
+        trx.set(referralTxRef, {
+          userId: uid,
+          walletType: withdrawalType,
+          kind: 'withdrawal_reserved',
+          currency,
+          amount: -amount,
+          status: 'pending',
+          reference,
+          withdrawalId: withdrawalRef.id,
+          description: `${typeLabel} withdrawal to ${destinationSummary}`,
+          createdAt: nowTs,
         });
       } else {
-        const investmentId = data.investmentId?.trim();
-        if (!investmentId) {
-          throw new HttpsError('invalid-argument', 'Investment ID is required for capital withdrawal.');
+        const walletSnap = await trx.get(walletRef);
+        if (!walletSnap.exists) {
+          throw new HttpsError('failed-precondition', 'Wallet not initialized.');
         }
-        const invRef = db.collection('investments').doc(investmentId);
-        const invSnap = await trx.get(invRef);
-        if (!invSnap.exists || invSnap.data()!.userId !== uid) {
-          throw new HttpsError('not-found', 'Investment not found.');
-        }
-        const inv = invSnap.data()!;
-        const invCurrency = normalizeCurrency(inv.currency);
-        if (invCurrency !== currency) {
-          throw new HttpsError(
-            'invalid-argument',
-            'Bank account currency must match investment currency.'
-          );
-        }
-        const maturityDate = (inv.maturityDate as FirebaseFirestore.Timestamp).toDate();
-        if (now.getTime() < maturityDate.getTime()) {
-          throw new HttpsError(
-            'failed-precondition',
-            'Capital withdrawal is only permitted after investment maturity.'
-          );
-        }
-        const remainingCapital = Number(inv.eligibleCapitalRemaining ?? 0);
-        if (remainingCapital + 0.0001 < amount) {
-          throw new HttpsError(
-            'failed-precondition',
-            'Requested amount exceeds eligible remaining capital.'
-          );
-        }
+        const wallet = walletSnap.data()!;
+        const pendingField = currency === 'NGN' ? 'pendingWithdrawalsNgn' : 'pendingWithdrawalsUsd';
 
-        const newRemaining = roundMoney(remainingCapital - amount);
-        trx.update(invRef, {
-          eligibleCapitalRemaining: newRemaining,
-          status: newRemaining <= 0 ? 'withdrawalRequested' : 'partiallyWithdrawn',
-          updatedAt: nowTs,
-        });
+        if (withdrawalType === 'profit') {
+          const eligibleField = currency === 'NGN' ? 'eligibleProfitNgn' : 'eligibleProfitUsd';
+          const eligibleProfit = Number(wallet[eligibleField] ?? 0);
+          if (eligibleProfit + 0.0001 < amount) {
+            throw new HttpsError('failed-precondition', `Insufficient eligible ${currency} profit.`);
+          }
+          trx.update(walletRef, {
+            [eligibleField]: FieldValue.increment(-amount),
+            [pendingField]: FieldValue.increment(amount),
+            updatedAt: nowTs,
+          });
+        } else {
+          const investmentId = data.investmentId?.trim();
+          if (!investmentId) {
+            throw new HttpsError('invalid-argument', 'Investment ID is required for capital withdrawal.');
+          }
+          const invRef = db.collection('investments').doc(investmentId);
+          const invSnap = await trx.get(invRef);
+          if (!invSnap.exists || invSnap.data()!.userId !== uid) {
+            throw new HttpsError('not-found', 'Investment not found.');
+          }
+          const inv = invSnap.data()!;
+          const invCurrency = normalizeCurrency(inv.currency);
+          if (invCurrency !== currency) {
+            throw new HttpsError(
+              'invalid-argument',
+              'Bank account currency must match investment currency.'
+            );
+          }
+          const maturityDate = (inv.maturityDate as FirebaseFirestore.Timestamp).toDate();
+          if (now.getTime() < maturityDate.getTime()) {
+            throw new HttpsError(
+              'failed-precondition',
+              'Capital withdrawal is only permitted after investment maturity.'
+            );
+          }
+          const remainingCapital = Number(inv.eligibleCapitalRemaining ?? 0);
+          if (remainingCapital + 0.0001 < amount) {
+            throw new HttpsError(
+              'failed-precondition',
+              'Requested amount exceeds eligible remaining capital.'
+            );
+          }
 
-        const allocatedField = currency === 'NGN' ? 'allocatedCapitalNgn' : 'allocatedCapitalUsd';
-        trx.update(walletRef, {
-          [allocatedField]: FieldValue.increment(-amount),
-          [pendingField]: FieldValue.increment(amount),
-          updatedAt: nowTs,
-        });
+          const newRemaining = roundMoney(remainingCapital - amount);
+          trx.update(invRef, {
+            eligibleCapitalRemaining: newRemaining,
+            status: newRemaining <= 0 ? 'withdrawalRequested' : 'partiallyWithdrawn',
+            updatedAt: nowTs,
+          });
+
+          const allocatedField = currency === 'NGN' ? 'allocatedCapitalNgn' : 'allocatedCapitalUsd';
+          trx.update(walletRef, {
+            [allocatedField]: FieldValue.increment(-amount),
+            [pendingField]: FieldValue.increment(amount),
+            updatedAt: nowTs,
+          });
+        }
       }
 
       trx.set(withdrawalRef, {
@@ -213,12 +312,12 @@ export const requestWithdrawal = onCall(
       trx.set(txRef, {
         userId: uid,
         reference,
-        type: withdrawalType === 'profit' ? 'profitWithdrawal' : 'capitalWithdrawal',
+        type: withdrawalTxType(withdrawalType),
         currency,
         amount,
         status: 'pending',
         createdAt: nowTs,
-        description: `${withdrawalType === 'profit' ? 'Profit' : 'Capital'} withdrawal to ${destinationSummary}`,
+        description: `${typeLabel} withdrawal to ${destinationSummary}`,
         paymentProvider: null,
         paymentMethod: 'bank_transfer',
         relatedEntityId: withdrawalRef.id,
@@ -235,7 +334,7 @@ export const requestWithdrawal = onCall(
       writeNotification({
         userId: uid,
         title: 'Withdrawal Requested',
-        body: `Your ${withdrawalType} withdrawal of ${amountLabel} has been submitted.`,
+        body: `Your ${typeLabel.toLowerCase()} withdrawal of ${amountLabel} has been submitted.`,
         category: 'financial',
         relatedRoute: '/withdrawals',
         relatedId: withdrawalRef.id,
@@ -270,7 +369,7 @@ export const requestWithdrawal = onCall(
           greeting: `Hello ${firstName},`,
           bodyLines: ['Your withdrawal request has been received and is pending review.'],
           details: [
-            { label: 'Type', value: withdrawalType === 'profit' ? 'Profit Withdrawal' : 'Capital Withdrawal' },
+            { label: 'Type', value: `${typeLabel} Withdrawal` },
             { label: 'Amount', value: amountLabel },
             { label: 'Destination', value: destinationSummary },
             { label: 'Reference', value: reference },
@@ -292,7 +391,7 @@ export const manageBankAccount = onCall(
   async (request) => {
     const uid = requireAuth(request);
     const data = (request.data ?? {}) as {
-      action?: 'verify' | 'add' | 'set_default' | 'remove';
+      action?: 'list_banks' | 'verify' | 'add' | 'set_default' | 'remove';
       bankCode?: string;
       bankName?: string;
       accountNumber?: string;
@@ -306,6 +405,16 @@ export const manageBankAccount = onCall(
     const action = data.action;
     if (!action) {
       throw new HttpsError('invalid-argument', 'Action is required.');
+    }
+
+    if (action === 'list_banks') {
+      const currency = normalizeCurrency(data.currency ?? 'NGN');
+      if (currency !== 'NGN') {
+        return { banks: [] };
+      }
+      const { listFlutterwaveBanks } = await import('../payments/flutterwave');
+      const banks = await listFlutterwaveBanks('NG');
+      return { banks };
     }
 
     if (action === 'verify') {

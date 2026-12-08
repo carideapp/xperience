@@ -3,6 +3,7 @@ import { admin, auth, db, Timestamp } from '../config/firebase';
 import { resendApiKey, resendFromEmail } from '../config/secrets';
 import { writeNotification } from '../utils/helpers';
 import { buildTransactionalEmailHtml, sendResendEmailSafe } from '../notifications/resend';
+import { normalizeReferralBucket } from '../referrals/referralLogic';
 import { requireAdminPermission, toIso, writeAdminAuditLog } from './rbac';
 
 async function getSignedUrlSafe(storagePath: unknown): Promise<string | null> {
@@ -95,7 +96,19 @@ export const adminGetInvestorDetail = onCall(async (request) => {
   }
   const u = userSnap.data()!;
 
-  const [walletSnap, subsSnap, invSnap, txSnap, wdSnap, kycSnap, secEventsSnap] = await Promise.all([
+  const [
+    walletSnap,
+    subsSnap,
+    invSnap,
+    txSnap,
+    wdSnap,
+    kycSnap,
+    secEventsSnap,
+    bankAccountsSnap,
+    referralWalletSnap,
+    referralsSnap,
+    accountRequestsSnap,
+  ] = await Promise.all([
     db.collection('wallets').doc(uid).get(),
     db.collection('subscriptions').where('userId', '==', uid).orderBy('createdAt', 'desc').get(),
     db.collection('investments').where('userId', '==', uid).orderBy('createdAt', 'desc').get(),
@@ -103,6 +116,10 @@ export const adminGetInvestorDetail = onCall(async (request) => {
     db.collection('withdrawals').where('userId', '==', uid).orderBy('requestedAt', 'desc').get(),
     db.collection('kyc_records').doc(uid).get(),
     db.collection('security_events').where('userId', '==', uid).orderBy('createdAt', 'desc').limit(50).get(),
+    db.collection('bank_accounts').where('userId', '==', uid).get(),
+    db.collection('referral_wallets').doc(uid).get(),
+    db.collection('referrals').where('referrerId', '==', uid).get(),
+    db.collection('account_requests').where('userId', '==', uid).get(),
   ]);
 
   const nowMs = Date.now();
@@ -238,6 +255,63 @@ export const adminGetInvestorDetail = onCall(async (request) => {
     };
   });
 
+  const bankAccounts = bankAccountsSnap.docs.map((doc) => {
+    const d = doc.data();
+    return {
+      id: doc.id,
+      bankCode: String(d.bankCode ?? ''),
+      bankName: String(d.bankName ?? ''),
+      accountNumber: String(d.accountNumber ?? ''),
+      accountName: String(d.accountName ?? ''),
+      currency: (String(d.currency ?? 'NGN').toUpperCase() === 'USD' ? 'USD' : 'NGN') as 'NGN' | 'USD',
+      isDefault: Boolean(d.isDefault),
+      isVerified: Boolean(d.isVerified),
+      createdAt: toIso(d.createdAt),
+    };
+  });
+
+  const rw = referralWalletSnap.exists ? referralWalletSnap.data()! : null;
+  const referralWallets = rw
+    ? {
+        directReferral: normalizeReferralBucket(rw.directReferral),
+        profitShare: normalizeReferralBucket(rw.profitShare),
+      }
+    : null;
+
+  let activeReferralsCount = 0;
+  for (const doc of referralsSnap.docs) {
+    const rd = doc.data();
+    if (rd.subscriptionStatus === 'active' || rd.investmentStatus === 'active') {
+      activeReferralsCount += 1;
+    }
+  }
+
+  const referralStats = {
+    totalReferrals: referralsSnap.size,
+    activeReferrals: activeReferralsCount,
+    referralCode: (u.referralCode as string | null) ?? null,
+    referredBy: (u.referredBy as string | null) ?? null,
+    referredByCode: (u.referredByCode as string | null) ?? null,
+  };
+
+  const accountRequests = accountRequestsSnap.docs
+    .map((doc) => {
+      const d = doc.data();
+      return {
+        id: doc.id,
+        userId: uid,
+        type: String(d.type ?? ''),
+        newEmail: (d.newEmail as string | null) ?? null,
+        reason: (d.reason as string | null) ?? null,
+        status: String(d.status ?? 'pending'),
+        resolutionReason: (d.resolutionReason as string | null) ?? null,
+        resolvedBy: (d.resolvedBy as string | null) ?? null,
+        resolvedAt: toIso(d.resolvedAt),
+        createdAt: toIso(d.createdAt),
+      };
+    })
+    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+
   return {
     profile: {
       uid,
@@ -262,6 +336,10 @@ export const adminGetInvestorDetail = onCall(async (request) => {
     withdrawals,
     kyc,
     securityEvents,
+    bankAccounts,
+    referralWallets,
+    referralStats,
+    accountRequests,
   };
 });
 
@@ -487,3 +565,152 @@ export const adminReviewKyc = onCall(
     return { ok: true as const };
   }
 );
+
+export const adminListAccountRequests = onCall(async (request) => {
+  requireAdminPermission(request, 'view_investors');
+  const params = (request.data ?? {}) as { status?: string; type?: string };
+
+  const [reqSnap, usersSnap] = await Promise.all([
+    db.collection('account_requests').orderBy('createdAt', 'desc').limit(200).get(),
+    db.collection('users').get(),
+  ]);
+
+  const userMap = new Map<string, { name: string; email: string }>();
+  for (const doc of usersSnap.docs) {
+    const u = doc.data();
+    const name = `${u.firstName ?? ''} ${u.lastName ?? ''}`.trim() || String(u.email ?? doc.id);
+    userMap.set(doc.id, { name, email: String(u.email ?? '') });
+  }
+
+  const items = reqSnap.docs
+    .map((doc) => {
+      const d = doc.data();
+      const userId = String(d.userId ?? '');
+      const user = userMap.get(userId);
+      return {
+        id: doc.id,
+        userId,
+        investorName: user?.name ?? userId,
+        investorEmail: user?.email ?? '',
+        type: String(d.type ?? ''),
+        newEmail: (d.newEmail as string | null) ?? null,
+        reason: (d.reason as string | null) ?? null,
+        status: String(d.status ?? 'pending'),
+        resolutionReason: (d.resolutionReason as string | null) ?? null,
+        resolvedBy: (d.resolvedBy as string | null) ?? null,
+        resolvedAt: toIso(d.resolvedAt),
+        createdAt: toIso(d.createdAt),
+      };
+    })
+    .filter((item) => {
+      if (params.status && item.status !== params.status) return false;
+      if (params.type && item.type !== params.type) return false;
+      return true;
+    });
+
+  return { items };
+});
+
+export const adminResolveAccountRequest = onCall(async (request) => {
+  const { uid: actorUid, role: actorRole } = requireAdminPermission(
+    request,
+    'manage_investor_status'
+  );
+  const data = (request.data ?? {}) as {
+    requestId?: string;
+    decision?: 'approved' | 'rejected';
+    reason?: string;
+  };
+
+  const requestId = data.requestId?.trim() ?? '';
+  const decision = data.decision;
+  const reason = data.reason?.trim() ?? '';
+
+  if (!requestId) {
+    throw new HttpsError('invalid-argument', 'requestId is required.');
+  }
+  if (decision !== 'approved' && decision !== 'rejected') {
+    throw new HttpsError('invalid-argument', 'decision must be approved or rejected.');
+  }
+  if (!reason) {
+    throw new HttpsError('invalid-argument', 'Audit reason is required.');
+  }
+
+  const reqRef = db.collection('account_requests').doc(requestId);
+  const reqSnap = await reqRef.get();
+  if (!reqSnap.exists) {
+    throw new HttpsError('not-found', 'Account request not found.');
+  }
+
+  const reqData = reqSnap.data()!;
+  const currentStatus = String(reqData.status ?? 'pending');
+  if (currentStatus === 'approved' || currentStatus === 'rejected') {
+    throw new HttpsError('failed-precondition', 'This account request has already been resolved.');
+  }
+
+  const targetUserId = String(reqData.userId ?? '');
+  const reqType = String(reqData.type ?? '');
+  const nowTs = Timestamp.now();
+
+  await reqRef.update({
+    status: decision,
+    resolutionReason: reason,
+    resolvedBy: actorUid,
+    resolvedAt: nowTs,
+    updatedAt: nowTs,
+  });
+
+  if (targetUserId && reqType === 'account_closure') {
+    if (decision === 'approved') {
+      await db.collection('users').doc(targetUserId).update({
+        accountStatus: 'closed',
+        updatedAt: nowTs,
+      });
+      try {
+        await auth.updateUser(targetUserId, { disabled: true });
+      } catch (err) {
+        console.warn('Unable to disable Auth user for closed account:', targetUserId, err);
+      }
+    } else {
+      await db.collection('users').doc(targetUserId).update({
+        accountStatus: 'active',
+        updatedAt: nowTs,
+      });
+    }
+  }
+
+  const sideEffects: Promise<unknown>[] = [
+    writeAdminAuditLog({
+      actorId: actorUid,
+      actorRole,
+      action: `account_request_${decision}`,
+      targetCollection: 'account_requests',
+      targetId: requestId,
+      reason,
+      metadata: { targetUserId, type: reqType, decision },
+    }),
+  ];
+
+  if (targetUserId) {
+    sideEffects.push(
+      writeNotification({
+        userId: targetUserId,
+        title:
+          decision === 'approved'
+            ? 'Account Request Approved'
+            : 'Account Request Declined',
+        body:
+          decision === 'approved'
+            ? `Your ${reqType.replace('_', ' ')} request has been approved.`
+            : `Your ${reqType.replace('_', ' ')} request was declined: ${reason}`,
+        category: 'security',
+        relatedRoute: '/settings',
+        relatedId: requestId,
+      })
+    );
+  }
+
+  await Promise.all(sideEffects);
+
+  return { ok: true as const, status: decision };
+});

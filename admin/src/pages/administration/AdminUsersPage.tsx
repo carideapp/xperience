@@ -35,10 +35,14 @@ const ALL_PERMISSIONS: Array<{ key: AdminPermission; label: string }> = [
   { key: 'approve_performance', label: 'Approve & Revise Performance' },
   { key: 'view_commissions', label: 'View Commissions' },
   { key: 'manage_commissions', label: 'Manage Commissions' },
+  { key: 'view_referrals', label: 'View Referrals' },
+  { key: 'manage_referrals', label: 'Manage Referrals' },
   { key: 'manage_admins', label: 'Manage Admin Users & Roles' },
   { key: 'view_audit_logs', label: 'View Audit Logs' },
   { key: 'manage_platform_settings', label: 'Manage Platform Settings' },
   { key: 'view_provider_status', label: 'View Provider Status' },
+  { key: 'view_support', label: 'View Support Inbox' },
+  { key: 'manage_support', label: 'Reply & Resolve Support' },
 ];
 
 function getErrorMessage(err: unknown, fallback: string): string {
@@ -57,8 +61,11 @@ export function AdminUsersPage() {
   const [error, setError] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ tone: 'success' | 'error' | 'info'; message: string } | null>(null);
 
-  // Assign role form
+  // Assign role / create admin form
   const [emailInput, setEmailInput] = useState('');
+  const [displayNameInput, setDisplayNameInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [roleInput, setRoleInput] = useState<AdminRole>('support_admin');
   const [formError, setFormError] = useState<string | null>(null);
   const [assignConfirmOpen, setAssignConfirmOpen] = useState(false);
@@ -91,7 +98,11 @@ export function AdminUsersPage() {
 
     const trimmedEmail = emailInput.trim().toLowerCase();
     if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      setFormError('Enter a valid Firebase Auth user email address.');
+      setFormError('Enter a valid email address.');
+      return;
+    }
+    if (passwordInput && passwordInput.length < 8) {
+      setFormError('Password must be at least 8 characters.');
       return;
     }
     setAssignConfirmOpen(true);
@@ -104,15 +115,22 @@ export function AdminUsersPage() {
     try {
       const res = await adminApi.assignAdminRole({
         email: emailInput.trim().toLowerCase(),
+        ...(passwordInput ? { password: passwordInput } : {}),
+        ...(displayNameInput.trim() ? { displayName: displayNameInput.trim() } : {}),
         adminRole: roleInput,
         reason,
       });
       setAssignConfirmOpen(false);
       setBanner({
         tone: 'success',
-        message: `Assigned ${ROLE_LABELS[roleInput]} role to ${emailInput.trim()} (UID: ${res.uid}).`,
+        message: res.created
+          ? `Created admin account and assigned ${ROLE_LABELS[roleInput]} role to ${emailInput.trim()} (UID: ${res.uid}).`
+          : `Assigned ${ROLE_LABELS[roleInput]} role to ${emailInput.trim()} (UID: ${res.uid}).`,
       });
       setEmailInput('');
+      setDisplayNameInput('');
+      setPasswordInput('');
+      setShowPassword(false);
       await loadUsers();
     } catch (err) {
       setBanner({
@@ -240,14 +258,14 @@ export function AdminUsersPage() {
       )}
 
       {canManageAdmins && (
-        <section className="card" aria-label="Assign Admin Role">
-          <h2 className="section-title">Assign Admin Role</h2>
+        <section className="card" aria-label="Add Admin or Assign Role">
+          <h2 className="section-title">Add Admin / Assign Role</h2>
           <p className="page-subtitle">
-            Assigns an `adminRole` custom claim to an existing Firebase Authentication account. The user must refresh their session to receive updated claims.
+            Create a new administrative account with email and password, or assign/update the role of an existing account.
           </p>
           <form className="form-stack" style={{ marginTop: 'var(--space-4)' }} onSubmit={handleRequestAssign}>
             <div className="form-grid">
-              <FormField label="User Email" htmlFor="admin-assign-email" error={formError}>
+              <FormField label="Admin Email" htmlFor="admin-assign-email" error={formError}>
                 <input
                   id="admin-assign-email"
                   type="email"
@@ -257,6 +275,45 @@ export function AdminUsersPage() {
                   onChange={(e) => setEmailInput(e.target.value)}
                   required
                 />
+              </FormField>
+
+              <FormField label="Full Name (optional)" htmlFor="admin-assign-name">
+                <input
+                  id="admin-assign-name"
+                  type="text"
+                  className="field-input"
+                  placeholder="e.g. Jane Doe"
+                  value={displayNameInput}
+                  onChange={(e) => setDisplayNameInput(e.target.value)}
+                  maxLength={100}
+                />
+              </FormField>
+
+              <FormField label="Password" htmlFor="admin-assign-password">
+                <div className="toolbar-group">
+                  <input
+                    id="admin-assign-password"
+                    type={showPassword ? 'text' : 'password'}
+                    className="field-input"
+                    placeholder="Min 8 characters"
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    autoComplete="new-password"
+                    minLength={8}
+                    maxLength={128}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                  >
+                    {showPassword ? 'Hide' : 'Show'}
+                  </Button>
+                </div>
+                <span className="field-hint">
+                  Required for new admins (min 8 characters). Leave blank to keep an existing user&apos;s password.
+                </span>
               </FormField>
 
               <FormField label="Role" htmlFor="admin-assign-role">
@@ -278,7 +335,7 @@ export function AdminUsersPage() {
             <div className="toolbar">
               <span className="stat-label">Requires Super Admin confirmation and an audit reason.</span>
               <Button type="submit" variant="primary" loading={actionLoading}>
-                Assign Role
+                Save Admin User
               </Button>
             </div>
           </form>

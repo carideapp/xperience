@@ -36,6 +36,8 @@ class NotificationsProfileViewModel extends ChangeNotifier {
     required this._authRepository,
     this._investmentRepository,
     this._withdrawalRepository,
+    this.supportRepository,
+    this.packageSubscriptionRepository,
   });
 
   final NotificationsActivityRepository _notificationsRepository;
@@ -43,12 +45,16 @@ class NotificationsProfileViewModel extends ChangeNotifier {
   final AuthRepository _authRepository;
   final InvestmentRepository? _investmentRepository;
   final WithdrawalRepository? _withdrawalRepository;
+  final SupportRepository? supportRepository;
+  final PackageSubscriptionRepository? packageSubscriptionRepository;
 
   StreamSubscription<List<NotificationItem>>? _notificationsSub;
   StreamSubscription<List<ActivityItem>>? _activitySub;
   StreamSubscription<UserProfile?>? _profileSub;
   StreamSubscription<List<InvestmentRecord>>? _investmentsSub;
   StreamSubscription<List<WithdrawalRecord>>? _withdrawalsSub;
+  StreamSubscription<List<SupportConversation>>? _supportSub;
+  StreamSubscription<PlatformConfig?>? _platformConfigSub;
 
   // Notifications state
   List<NotificationItem> _notifications = const [];
@@ -72,6 +78,10 @@ class NotificationsProfileViewModel extends ChangeNotifier {
   // Account closure context (live counts when repositories are provided)
   int? _activeInvestmentsCount;
   int? _pendingWithdrawalsCount;
+
+  // Support conversations & platform settings context
+  List<SupportConversation> _supportConversations = const [];
+  PlatformConfig? _platformConfig;
 
   // Mutation state
   bool _isSubmitting = false;
@@ -154,6 +164,11 @@ class NotificationsProfileViewModel extends ChangeNotifier {
   int? get activeInvestmentsCount => _activeInvestmentsCount;
   int? get pendingWithdrawalsCount => _pendingWithdrawalsCount;
 
+  List<SupportConversation> get supportConversations => _supportConversations;
+  int get unreadSupportCount =>
+      _supportConversations.fold(0, (sum, c) => sum + c.unreadByUserCount);
+  PlatformConfig? get platformConfig => _platformConfig;
+
   bool get isSubmitting => _isSubmitting;
   AppException? get actionError => _actionError;
 
@@ -162,6 +177,21 @@ class NotificationsProfileViewModel extends ChangeNotifier {
     _listenActivity();
     _listenProfile();
     _listenClosureContext();
+    _listenSupportAndConfig();
+  }
+
+  /// Starts the notifications stream if it has not been subscribed yet.
+  void ensureNotificationsListening() {
+    if (_notificationsSub == null) {
+      _listenNotifications();
+    }
+  }
+
+  /// Starts the activity feed stream if it has not been subscribed yet.
+  void ensureActivityListening() {
+    if (_activitySub == null) {
+      _listenActivity();
+    }
   }
 
   void refreshNotifications() {
@@ -267,6 +297,30 @@ class NotificationsProfileViewModel extends ChangeNotifier {
                     w.status == WithdrawalStatus.processing,
               )
               .length;
+          notifyListeners();
+        },
+        onError: (_) {},
+      );
+    }
+  }
+
+  void _listenSupportAndConfig() {
+    if (supportRepository != null) {
+      _supportSub?.cancel();
+      _supportSub = supportRepository!.watchConversations().listen(
+        (items) {
+          _supportConversations = items;
+          notifyListeners();
+        },
+        onError: (_) {},
+      );
+    }
+    if (packageSubscriptionRepository != null) {
+      _platformConfigSub?.cancel();
+      _platformConfigSub =
+          packageSubscriptionRepository!.watchPlatformConfig().listen(
+        (config) {
+          _platformConfig = config;
           notifyListeners();
         },
         onError: (_) {},
@@ -406,6 +460,42 @@ class NotificationsProfileViewModel extends ChangeNotifier {
     });
   }
 
+  Future<String?> createSupportConversation({
+    required String subject,
+    required String message,
+    String? category,
+    String? reference,
+    SupportRepository? repositoryOverride,
+  }) async {
+    final repo = repositoryOverride ?? supportRepository;
+    if (repo == null) {
+      _actionError = const AppException(
+        kind: AppErrorKind.unconfigured,
+        message: 'Support messaging is currently unavailable.',
+      );
+      notifyListeners();
+      return null;
+    }
+    if (_isSubmitting) return null;
+    _isSubmitting = true;
+    _actionError = null;
+    notifyListeners();
+    try {
+      return await repo.createConversation(
+        subject: subject.trim(),
+        message: message.trim(),
+        category: category,
+        reference: reference,
+      );
+    } catch (e) {
+      _actionError = AppException.from(e);
+      return null;
+    } finally {
+      _isSubmitting = false;
+      notifyListeners();
+    }
+  }
+
   Future<bool> requestAccountClosure(String reason) {
     return _runAction(() async {
       await _userRepository.requestAccountClosure(reason.trim());
@@ -442,6 +532,8 @@ class NotificationsProfileViewModel extends ChangeNotifier {
     _profileSub?.cancel();
     _investmentsSub?.cancel();
     _withdrawalsSub?.cancel();
+    _supportSub?.cancel();
+    _platformConfigSub?.cancel();
     super.dispose();
   }
 }

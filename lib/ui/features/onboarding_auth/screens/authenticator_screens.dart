@@ -31,12 +31,13 @@ class AuthenticatorSetupScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
+    final colors = context.colors;
 
     return AnimatedBuilder(
       animation: securityViewModel,
       builder: (context, _) {
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: XfxAppBar(
             showBrandTitle: true,
             onBack: onBack,
@@ -46,32 +47,41 @@ class AuthenticatorSetupScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Protect your account', style: typography.pageTitle),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Add a second layer of protection with time-based verification codes.',
-                  style: typography.bodyMuted,
+                const AuthHeroHeader(
+                  icon: Icons.security_rounded,
+                  badgeLabel: 'Two-factor security',
+                  emphasizedBadge: true,
+                  title: 'Protect your account',
+                  subtitle:
+                      'Add a second layer of protection with time-based verification codes.',
                 ),
-                const SizedBox(height: AppSpacing.xl),
+                const SizedBox(height: AppSpacing.lg),
                 if (securityViewModel.error != null)
                   AuthErrorBanner(error: securityViewModel.error!),
-                XfxNavRow(
-                  title: '1. Open an authenticator app',
-                  subtitle: 'Use a trusted app on your device',
-                  showDivider: false,
-                  onTap: () {},
-                ),
-                XfxNavRow(
-                  title: '2. Connect XperienceFx',
-                  subtitle: 'Scan the code or enter a setup key',
-                  showDivider: false,
-                  onTap: () {},
-                ),
-                XfxNavRow(
-                  title: '3. Save recovery codes',
-                  subtitle: 'One-time backup credentials',
-                  showDivider: false,
-                  onTap: () {},
+                AuthActionListCard(
+                  items: [
+                    AuthActionRowItem(
+                      icon: Icons.phonelink_lock_rounded,
+                      title: '1. Open an authenticator app',
+                      subtitle: 'Use a trusted app on your device',
+                      showChevron: false,
+                      onTap: () {},
+                    ),
+                    AuthActionRowItem(
+                      icon: Icons.qr_code_scanner_rounded,
+                      title: '2. Connect XperienceFx',
+                      subtitle: 'Scan the code or enter a setup key',
+                      showChevron: false,
+                      onTap: () {},
+                    ),
+                    AuthActionRowItem(
+                      icon: Icons.shield_outlined,
+                      title: '3. Save recovery codes',
+                      subtitle: 'One-time backup credentials',
+                      showChevron: false,
+                      onTap: () {},
+                    ),
+                  ],
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 XfxButton(
@@ -127,6 +137,7 @@ class ScanQrCodeScreen extends StatelessWidget {
         final secretKey = securityViewModel.totpSecretKey;
 
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: XfxAppBar(
             showBrandTitle: true,
             onBack: onBack,
@@ -136,37 +147,51 @@ class ScanQrCodeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Connect your authenticator', style: typography.pageTitle),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Open your authenticator app, choose Add account and connect XperienceFx.',
-                  style: typography.bodyMuted,
+                const AuthHeroHeader(
+                  icon: Icons.qr_code_scanner_rounded,
+                  badgeLabel: 'Authenticator app',
+                  emphasizedBadge: true,
+                  title: 'Connect your authenticator',
+                  subtitle:
+                      'Open your authenticator app, choose Add account and connect XperienceFx.',
                 ),
-                const SizedBox(height: AppSpacing.xl),
+                const SizedBox(height: AppSpacing.lg),
                 if (otpAuthUri == null || otpAuthUri.isEmpty)
-                  XfxStateView(
-                    kind: XfxStateKind.unavailable,
-                    title: 'Setup credentials unavailable',
-                    message:
-                        'Unable to load authenticator enrollment details. Try again.',
-                    actionLabel: 'Retry',
-                    onAction: () => securityViewModel.beginTotpEnrollment(),
-                    compact: true,
+                  XfxCard(
+                    elevated: true,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: XfxStateView(
+                      kind: XfxStateKind.unavailable,
+                      title: 'Setup credentials unavailable',
+                      message:
+                          'Unable to load authenticator enrollment details. Try again.',
+                      actionLabel: 'Retry',
+                      onAction: () => securityViewModel.beginTotpEnrollment(),
+                      compact: true,
+                    ),
                   )
                 else
                   XfxCard(
+                    elevated: true,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Setup QR code', style: typography.cardTitle),
-                        const SizedBox(height: AppSpacing.md),
+                        Row(
+                          children: [
+                            const AuthIconBadge(icon: Icons.qr_code_2_rounded),
+                            const SizedBox(width: AppSpacing.md),
+                            Text('Setup QR code', style: typography.cardTitle),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
                         Center(
                           child: Container(
-                            padding: const EdgeInsets.all(AppSpacing.lg),
+                            padding: const EdgeInsets.all(AppSpacing.xl),
                             decoration: BoxDecoration(
-                              color: colors.background,
+                              color: colors.surface,
                               borderRadius: BorderRadius.circular(
-                                AppSpacing.radiusMd,
+                                AppSpacing.radiusLg,
                               ),
                               border: Border.all(
                                 color: colors.border,
@@ -180,7 +205,7 @@ class ScanQrCodeScreen extends StatelessWidget {
                                   size: AppSpacing.huge,
                                   color: colors.textPrimary,
                                 ),
-                                const SizedBox(height: AppSpacing.sm),
+                                const SizedBox(height: AppSpacing.md),
                                 XfxButton(
                                   label: 'Open in authenticator app',
                                   variant: XfxButtonVariant.outline,
@@ -206,19 +231,22 @@ class ScanQrCodeScreen extends StatelessWidget {
                     ),
                   ),
                 const SizedBox(height: AppSpacing.lg),
-                XfxNavRow(
-                  title: 'Enter setup key manually',
-                  subtitle: 'Use this if scanning isn’t available',
-                  showDivider: false,
-                  onTap: onEnterKeyManually,
+                AuthActionListCard(
+                  items: [
+                    AuthActionRowItem(
+                      icon: Icons.key_rounded,
+                      title: 'Enter setup key manually',
+                      subtitle: 'Use this if scanning isn’t available',
+                      onTap: onEnterKeyManually,
+                    ),
+                  ],
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 XfxButton(
                   label: 'I’ve added the account',
-                  onPressed:
-                      otpAuthUri != null && otpAuthUri.isNotEmpty
-                          ? onAddedAccount
-                          : null,
+                  onPressed: otpAuthUri != null && otpAuthUri.isNotEmpty
+                      ? onAddedAccount
+                      : null,
                 ),
               ],
             ),
@@ -265,6 +293,7 @@ class ManualSetupKeyScreen extends StatelessWidget {
             : 'XperienceFx · ${accountEmail.trim()}';
 
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: XfxAppBar(
             showBrandTitle: true,
             onBack: onBack,
@@ -274,38 +303,42 @@ class ManualSetupKeyScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Enter a setup key', style: typography.pageTitle),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'In your authenticator, add a time-based account.',
-                  style: typography.bodyMuted,
+                const AuthHeroHeader(
+                  icon: Icons.key_rounded,
+                  badgeLabel: 'Manual setup',
+                  emphasizedBadge: true,
+                  title: 'Enter a setup key',
+                  subtitle: 'In your authenticator, add a time-based account.',
                 ),
-                const SizedBox(height: AppSpacing.xl),
-                XfxCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Account', style: typography.cardTitle),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(accountLabel, style: typography.bodyMuted),
-                    ],
-                  ),
+                const SizedBox(height: AppSpacing.lg),
+                AuthInfoCard(
+                  icon: Icons.person_outline_rounded,
+                  title: 'Account',
+                  body: accountLabel,
                 ),
                 const SizedBox(height: AppSpacing.md),
                 if (secretKey == null || secretKey.isEmpty)
-                  XfxStateView(
-                    kind: XfxStateKind.unavailable,
-                    title: 'Setup key unavailable',
-                    message: 'Request a setup key to continue.',
-                    actionLabel: 'Generate key',
-                    onAction: () => securityViewModel.beginTotpEnrollment(),
-                    compact: true,
+                  XfxCard(
+                    elevated: true,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: XfxStateView(
+                      kind: XfxStateKind.unavailable,
+                      title: 'Setup key unavailable',
+                      message: 'Request a setup key to continue.',
+                      actionLabel: 'Generate key',
+                      onAction: () => securityViewModel.beginTotpEnrollment(),
+                      compact: true,
+                    ),
                   )
                 else
                   XfxCard(
+                    elevated: true,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
                     onTap: () => _copyKey(context, secretKey),
                     child: Row(
                       children: [
+                        const AuthIconBadge(icon: Icons.vpn_key_outlined),
+                        const SizedBox(width: AppSpacing.md),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -316,18 +349,41 @@ class ManualSetupKeyScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-                        Icon(
-                          Icons.copy_rounded,
-                          size: AppSpacing.iconSm,
-                          color: colors.primary,
+                        const SizedBox(width: AppSpacing.sm),
+                        Container(
+                          width: AppSpacing.iconBadgeSize,
+                          height: AppSpacing.iconBadgeSize,
+                          decoration: BoxDecoration(
+                            color: colors.accentTintSurface,
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            Icons.copy_rounded,
+                            size: AppSpacing.iconSm,
+                            color: colors.primary,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                const SizedBox(height: AppSpacing.lg),
-                Text(
-                  'Keep your setup key private and do not share it with anyone.',
-                  style: typography.caption,
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: AppSpacing.iconXs,
+                      color: colors.textMuted,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        'Keep your setup key private and do not share it with anyone.',
+                        style: typography.caption,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 XfxButton(
@@ -386,13 +442,14 @@ class _AuthenticatorCodeScreenState extends State<AuthenticatorCodeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
+    final colors = context.colors;
 
     return AnimatedBuilder(
       animation: widget.securityViewModel,
       builder: (context, _) {
         final vm = widget.securityViewModel;
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: XfxAppBar(
             showBrandTitle: true,
             onBack: widget.onBack,
@@ -404,30 +461,39 @@ class _AuthenticatorCodeScreenState extends State<AuthenticatorCodeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Confirm your authenticator', style: typography.pageTitle),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Enter the current six-digit code from your app.',
-                    style: typography.bodyMuted,
+                  const AuthHeroHeader(
+                    icon: Icons.dialpad_rounded,
+                    badgeLabel: 'Verify authenticator',
+                    emphasizedBadge: true,
+                    title: 'Confirm your authenticator',
+                    subtitle: 'Enter the current six-digit code from your app.',
+                    footer: AuthHeroPill(
+                      icon: Icons.schedule_rounded,
+                      label: 'Codes refresh every 30 seconds.',
+                    ),
                   ),
-                  const SizedBox(height: AppSpacing.xl),
+                  const SizedBox(height: AppSpacing.lg),
                   if (vm.error != null) AuthErrorBanner(error: vm.error!),
-                  XfxPinInput(
-                    controller: _codeCtrl,
-                    length: 6,
-                    label: 'Authenticator code',
-                    validator: (v) => AppValidators.otp(v, length: 6),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    'Codes refresh every 30 seconds.',
-                    style: typography.caption,
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  XfxButton(
-                    label: 'Verify authenticator',
-                    isLoading: vm.isLoading,
-                    onPressed: _verify,
+                  XfxCard(
+                    elevated: true,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        XfxPinInput(
+                          controller: _codeCtrl,
+                          length: 6,
+                          label: 'Authenticator code',
+                          validator: (v) => AppValidators.otp(v, length: 6),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        XfxButton(
+                          label: 'Verify authenticator',
+                          isLoading: vm.isLoading,
+                          onPressed: _verify,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -463,6 +529,7 @@ class RecoveryCodesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final typography = context.typography;
 
     return AnimatedBuilder(
@@ -471,6 +538,7 @@ class RecoveryCodesScreen extends StatelessWidget {
         final codes = securityViewModel.recoveryCodes;
 
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: XfxAppBar(
             showBrandTitle: true,
             onBack: onBack,
@@ -480,39 +548,71 @@ class RecoveryCodesScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Save your recovery codes', style: typography.pageTitle),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Each code can be used once if you lose access to your authenticator. Store them privately and offline.',
-                  style: typography.bodyMuted,
+                const AuthHeroHeader(
+                  icon: Icons.shield_outlined,
+                  badgeLabel: 'Backup credentials',
+                  emphasizedBadge: true,
+                  title: 'Save your recovery codes',
+                  subtitle:
+                      'Each code can be used once if you lose access to your authenticator. Store them privately and offline.',
                 ),
-                const SizedBox(height: AppSpacing.xl),
+                const SizedBox(height: AppSpacing.lg),
                 if (codes.isEmpty)
-                  const XfxStateView(
-                    kind: XfxStateKind.empty,
-                    title: 'No recovery codes available',
-                    message:
-                        'Complete authenticator verification to generate one-time backup codes.',
-                    compact: true,
+                  const XfxCard(
+                    elevated: true,
+                    padding: EdgeInsets.all(AppSpacing.lg),
+                    child: XfxStateView(
+                      kind: XfxStateKind.empty,
+                      title: 'No recovery codes available',
+                      message:
+                          'Complete authenticator verification to generate one-time backup codes.',
+                      compact: true,
+                    ),
                   )
                 else ...[
                   XfxCard(
+                    elevated: true,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'One-time backup credentials',
-                          style: typography.cardTitle,
+                        Row(
+                          children: [
+                            const AuthIconBadge(icon: Icons.key_rounded),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: Text(
+                                'One-time backup credentials',
+                                style: typography.cardTitle,
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: AppSpacing.md),
                         Wrap(
-                          spacing: AppSpacing.xxl,
+                          spacing: AppSpacing.sm,
                           runSpacing: AppSpacing.sm,
                           children: codes
                               .map(
-                                (code) => Text(
-                                  code,
-                                  style: typography.financialRow,
+                                (code) => Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                    vertical: AppSpacing.sm,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.surface,
+                                    borderRadius: BorderRadius.circular(
+                                      AppSpacing.radiusMd,
+                                    ),
+                                    border: Border.all(
+                                      color: colors.border,
+                                      width: AppSpacing.borderHairline,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    code,
+                                    style: typography.financialRow,
+                                  ),
                                 ),
                               )
                               .toList(),
@@ -521,23 +621,27 @@ class RecoveryCodesScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  XfxNavRow(
-                    title: 'Copy codes',
-                    subtitle: 'Keep them somewhere safe',
-                    showDivider: false,
-                    onTap: () => _copyCodes(context, codes),
-                  ),
-                  XfxNavRow(
-                    title: 'Download codes',
-                    subtitle: 'Store securely offline',
-                    showDivider: false,
-                    onTap: () {
-                      if (onDownloadCodes != null) {
-                        onDownloadCodes!(codes);
-                      } else {
-                        _copyCodes(context, codes);
-                      }
-                    },
+                  AuthActionListCard(
+                    items: [
+                      AuthActionRowItem(
+                        icon: Icons.copy_rounded,
+                        title: 'Copy codes',
+                        subtitle: 'Keep them somewhere safe',
+                        onTap: () => _copyCodes(context, codes),
+                      ),
+                      AuthActionRowItem(
+                        icon: Icons.download_outlined,
+                        title: 'Download codes',
+                        subtitle: 'Store securely offline',
+                        onTap: () {
+                          if (onDownloadCodes != null) {
+                            onDownloadCodes!(codes);
+                          } else {
+                            _copyCodes(context, codes);
+                          }
+                        },
+                      ),
+                    ],
                   ),
                 ],
                 const SizedBox(height: AppSpacing.xl),
@@ -577,10 +681,11 @@ class _RecoveryConfirmationScreenState
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
+    final colors = context.colors;
     final canFinish = _savedInSecurePlace && _understoodSingleUse;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: XfxAppBar(
         showBrandTitle: true,
         onBack: widget.onBack,
@@ -590,37 +695,47 @@ class _RecoveryConfirmationScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Confirm your backup', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Make sure you can safely recover your account.',
-              style: typography.bodyMuted,
+            const AuthHeroHeader(
+              icon: Icons.task_alt_rounded,
+              badgeLabel: 'Final confirmation',
+              emphasizedBadge: true,
+              title: 'Confirm your backup',
+              subtitle: 'Make sure you can safely recover your account.',
             ),
-            const SizedBox(height: AppSpacing.xl),
-            AuthCheckboxRow(
-              value: _savedInSecurePlace,
-              onChanged: (v) => setState(() => _savedInSecurePlace = v),
-              label: 'I saved my one-time codes in a secure place.',
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AuthCheckboxRow(
-              value: _understoodSingleUse,
-              onChanged: (v) => setState(() => _understoodSingleUse = v),
-              label: 'I understand that each code works only once.',
-            ),
-            const SizedBox(height: AppSpacing.xl),
+            const SizedBox(height: AppSpacing.lg),
             XfxCard(
+              elevated: true,
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Never share a code', style: typography.cardTitle),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Support will never ask for your password, PIN or recovery codes.',
-                    style: typography.bodyMuted,
+                  AuthCheckboxRow(
+                    value: _savedInSecurePlace,
+                    onChanged: (v) => setState(() => _savedInSecurePlace = v),
+                    label: 'I saved my one-time codes in a secure place.',
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Divider(
+                    color: colors.border,
+                    height: AppSpacing.borderHairline,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AuthCheckboxRow(
+                    value: _understoodSingleUse,
+                    onChanged: (v) => setState(() => _understoodSingleUse = v),
+                    label: 'I understand that each code works only once.',
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            AuthInfoCard(
+              icon: Icons.gpp_maybe_outlined,
+              badgeBackground: colors.warningSurface,
+              badgeIconColor: colors.warning,
+              title: 'Never share a code',
+              body:
+                  'Support will never ask for your password, PIN or recovery codes.',
             ),
             const SizedBox(height: AppSpacing.xl),
             XfxButton(

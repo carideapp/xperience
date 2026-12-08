@@ -282,7 +282,7 @@ export async function writeNotification(params: {
   userId: string;
   title: string;
   body: string;
-  category: 'financial' | 'investment' | 'security' | 'subscription';
+  category: 'financial' | 'investment' | 'security' | 'subscription' | 'support';
   relatedRoute?: string;
   relatedId?: string;
 }): Promise<void> {

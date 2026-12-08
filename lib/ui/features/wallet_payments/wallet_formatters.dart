@@ -13,6 +13,8 @@ abstract final class WalletTransactionLabels {
       TransactionType.investmentLoss => 'Reported loss',
       TransactionType.profitWithdrawal => 'Profit withdrawal',
       TransactionType.capitalWithdrawal => 'Capital withdrawal',
+      TransactionType.directReferralWithdrawal => 'Direct referral withdrawal',
+      TransactionType.profitShareWithdrawal => 'Profit share withdrawal',
       TransactionType.depositReversal => 'Deposit reversal',
       TransactionType.withdrawalReversal => 'Withdrawal reversal',
       TransactionType.manualAdjustment => 'Ledger adjustment',
@@ -28,6 +30,8 @@ abstract final class WalletTransactionLabels {
       TransactionType.investmentLoss => 'Investment loss',
       TransactionType.profitWithdrawal => 'Withdrawal',
       TransactionType.capitalWithdrawal => 'Capital withdrawal',
+      TransactionType.directReferralWithdrawal => 'Direct referral',
+      TransactionType.profitShareWithdrawal => 'Profit share',
       TransactionType.depositReversal => 'Reversal',
       TransactionType.withdrawalReversal => 'Withdrawal reversal',
       TransactionType.manualAdjustment => 'Adjustment',
@@ -66,6 +70,7 @@ abstract final class WalletTransactionLabels {
 
   static String paymentMethodLabel(String raw) {
     return switch (raw.toLowerCase()) {
+      'virtual_account' || 'virtual account' => 'Virtual account',
       'bank_transfer' || 'bank transfer' => 'Bank transfer',
       'card' => 'Card',
       'ussd' => 'USSD',

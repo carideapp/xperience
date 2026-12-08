@@ -78,11 +78,13 @@ exports.createInvestment = (0, https_1.onCall)({ secrets: [secrets_1.resendApiKe
         throw new https_1.HttpsError('failed-precondition', 'An active subscription for this package is required.');
     }
     const subDoc = subsSnap.docs[0];
+    const referralRef = firebase_1.db.collection('referrals').doc(uid);
     const result = await firebase_1.db.runTransaction(async (trx) => {
-        const [pkgSnap, walletSnap, freshSubSnap] = await Promise.all([
+        const [pkgSnap, walletSnap, freshSubSnap, referralSnap] = await Promise.all([
             trx.get(pkgRef),
             trx.get(walletRef),
             trx.get(subDoc.ref),
+            trx.get(referralRef),
         ]);
         if (!pkgSnap.exists) {
             throw new https_1.HttpsError('not-found', 'Package not found.');
@@ -163,6 +165,12 @@ exports.createInvestment = (0, https_1.onCall)({ secrets: [secrets_1.resendApiKe
             relatedEntityId: investmentRef.id,
             relatedEntityLabel: packageName,
         });
+        if (referralSnap.exists) {
+            trx.update(referralRef, {
+                investmentStatus: 'active',
+                updatedAt: nowTs,
+            });
+        }
         return {
             id: investmentRef.id,
             reference,

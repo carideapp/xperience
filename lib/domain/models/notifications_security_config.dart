@@ -194,13 +194,52 @@ class PlatformConfig extends Equatable {
     required this.usdEnabled,
     required this.enabledPaymentMethods,
     required this.businessTimezone,
+    this.maintenanceMode = false,
+    this.maintenanceMessage,
+    this.supportEmail,
+    this.supportPhone,
   });
+
+  factory PlatformConfig.fromMap(Map<String, dynamic> data) {
+    final methodsRaw = data['enabledPaymentMethods'];
+    final rawMaintenanceMessage =
+        (data['maintenanceMessage'] as String?)?.trim();
+    final rawSupportEmail = (data['supportEmail'] as String?)?.trim();
+    final rawSupportPhone = (data['supportPhone'] as String?)?.trim();
+
+    return PlatformConfig(
+      paymentProviderConfigured:
+          data['paymentProviderConfigured'] as bool? ?? false,
+      ngnEnabled: data['ngnEnabled'] as bool? ?? false,
+      usdEnabled: data['usdEnabled'] as bool? ?? false,
+      enabledPaymentMethods: methodsRaw is List
+          ? methodsRaw.map((e) => e.toString()).toList()
+          : const [],
+      businessTimezone:
+          data['businessTimezone'] as String? ?? 'Africa/Lagos',
+      maintenanceMode: data['maintenanceMode'] as bool? ?? false,
+      maintenanceMessage:
+          (rawMaintenanceMessage == null || rawMaintenanceMessage.isEmpty)
+              ? null
+              : rawMaintenanceMessage,
+      supportEmail: (rawSupportEmail == null || rawSupportEmail.isEmpty)
+          ? null
+          : rawSupportEmail,
+      supportPhone: (rawSupportPhone == null || rawSupportPhone.isEmpty)
+          ? null
+          : rawSupportPhone,
+    );
+  }
 
   final bool paymentProviderConfigured;
   final bool ngnEnabled;
   final bool usdEnabled;
   final List<String> enabledPaymentMethods;
   final String businessTimezone;
+  final bool maintenanceMode;
+  final String? maintenanceMessage;
+  final String? supportEmail;
+  final String? supportPhone;
 
   @override
   List<Object?> get props => [
@@ -209,5 +248,9 @@ class PlatformConfig extends Equatable {
         usdEnabled,
         enabledPaymentMethods,
         businessTimezone,
+        maintenanceMode,
+        maintenanceMessage,
+        supportEmail,
+        supportPhone,
       ];
 }

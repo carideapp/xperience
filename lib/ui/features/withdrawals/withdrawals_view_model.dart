@@ -109,8 +109,11 @@ class WithdrawalsViewModel extends ChangeNotifier {
   double? _capitalDraftAmount;
   BankAccount? _capitalDraftBank;
 
-  // Bank addition draft
+  // Bank addition draft & live provider bank directory
   String? _verifiedAccountName;
+  final Map<AppCurrency, List<BankDirectoryEntry>> _bankDirectoryCache = {};
+  bool _isLoadingBankDirectory = false;
+  AppException? _bankDirectoryError;
 
   // Last submitted withdrawal
   WithdrawalRecord? _lastSubmittedWithdrawal;
@@ -135,6 +138,11 @@ class WithdrawalsViewModel extends ChangeNotifier {
   bool get isSubmittingWithdrawal => _isSubmittingWithdrawal;
   bool get isManagingBank => _isManagingBank;
   bool get isVerifyingBankName => _isVerifyingBankName;
+  bool get isLoadingBankDirectory => _isLoadingBankDirectory;
+  AppException? get bankDirectoryError => _bankDirectoryError;
+
+  List<BankDirectoryEntry> bankDirectoryFor(AppCurrency currency) =>
+      _bankDirectoryCache[currency] ?? const [];
 
   AppException? get overviewError =>
       _withdrawalsError ?? _walletError ?? _investmentsError;
@@ -501,6 +509,33 @@ class WithdrawalsViewModel extends ChangeNotifier {
       return null;
     } finally {
       _isSubmittingWithdrawal = false;
+      notifyListeners();
+    }
+  }
+
+  Future<List<BankDirectoryEntry>> loadBankDirectory(
+    AppCurrency currency, {
+    bool forceRefresh = false,
+  }) async {
+    if (!forceRefresh && _bankDirectoryCache.containsKey(currency)) {
+      return _bankDirectoryCache[currency]!;
+    }
+    _isLoadingBankDirectory = true;
+    _bankDirectoryError = null;
+    notifyListeners();
+
+    try {
+      final banks = await _withdrawalRepository.listSupportedBanks(
+        currency: currency,
+      );
+      _bankDirectoryCache[currency] = banks;
+      _bankDirectoryError = null;
+      return banks;
+    } catch (e) {
+      _bankDirectoryError = AppException.from(e);
+      return const [];
+    } finally {
+      _isLoadingBankDirectory = false;
       notifyListeners();
     }
   }

@@ -58,7 +58,6 @@ class _SignInScreenState extends State<SignInScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final typography = context.typography;
 
     return AnimatedBuilder(
       animation: widget.viewModel,
@@ -67,6 +66,7 @@ class _SignInScreenState extends State<SignInScreen> {
         final hasError = vm.error != null;
 
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: XfxAppBar(
             showBrandTitle: true,
             onBack: widget.onBack,
@@ -78,77 +78,96 @@ class _SignInScreenState extends State<SignInScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    hasError ? 'Unable to sign in' : 'Welcome back',
-                    style: typography.pageTitle,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    hasError
+                  AuthHeroHeader(
+                    icon: hasError
+                        ? Icons.error_outline_rounded
+                        : Icons.lock_open_rounded,
+                    badgeLabel: hasError ? 'Sign-in issue' : 'Secure access',
+                    emphasizedBadge: !hasError,
+                    title: hasError ? 'Unable to sign in' : 'Welcome back',
+                    subtitle: hasError
                         ? 'Check your details and try again.'
                         : 'Access your investment account.',
-                    style: typography.bodyMuted,
                   ),
-                  const SizedBox(height: AppSpacing.xl),
-                  XfxTextField(
-                    label: 'Email or phone number',
-                    hint: 'Enter your email or phone number',
-                    controller: _identifierCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    validator: (v) => AppValidators.requiredField(
-                      v,
-                      label: 'Email or phone number',
+                  const SizedBox(height: AppSpacing.lg),
+                  XfxCard(
+                    elevated: true,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        XfxTextField(
+                          label: 'Email or phone number',
+                          hint: 'Enter your email or phone number',
+                          controller: _identifierCtrl,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          validator: (v) => AppValidators.requiredField(
+                            v,
+                            label: 'Email or phone number',
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        XfxTextField(
+                          label: 'Password',
+                          hint: 'Enter your password',
+                          controller: _passwordCtrl,
+                          obscureText: true,
+                          textInputAction: TextInputAction.done,
+                          validator: (v) => AppValidators.requiredField(
+                            v,
+                            label: 'Password',
+                          ),
+                        ),
+                        if (hasError) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          XfxBanner(
+                            variant: XfxBannerVariant.error,
+                            icon: Icons.error_outline_rounded,
+                            message: vm.error!.message,
+                          ),
+                        ] else ...[
+                          const SizedBox(height: AppSpacing.md),
+                          AuthCheckboxRow(
+                            value: _rememberDevice,
+                            onChanged: (val) =>
+                                setState(() => _rememberDevice = val),
+                            label: 'Remember this device',
+                          ),
+                        ],
+                        const SizedBox(height: AppSpacing.lg),
+                        XfxButton(
+                          label: hasError ? 'Try again' : 'Sign In',
+                          isLoading: vm.isLoading,
+                          onPressed: _submit,
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  XfxTextField(
-                    label: 'Password',
-                    hint: 'Enter your password',
-                    controller: _passwordCtrl,
-                    obscureText: true,
-                    textInputAction: TextInputAction.done,
-                    validator: (v) =>
-                        AppValidators.requiredField(v, label: 'Password'),
-                  ),
-                  if (hasError) ...[
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      vm.error!.message,
-                      style: typography.caption.copyWith(color: colors.error),
-                    ),
-                  ] else ...[
-                    const SizedBox(height: AppSpacing.md),
-                    AuthCheckboxRow(
-                      value: _rememberDevice,
-                      onChanged: (val) => setState(() => _rememberDevice = val),
-                      label: 'Remember this device',
-                    ),
-                  ],
-                  const SizedBox(height: AppSpacing.md),
-                  XfxNavRow(
-                    title: hasError ? 'Reset password' : 'Forgot password?',
-                    subtitle: hasError
-                        ? 'Recover access securely'
-                        : 'Reset your account password',
-                    showDivider: false,
-                    onTap: vm.isLoading ? null : widget.onForgotPassword,
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  XfxButton(
-                    label: hasError ? 'Try again' : 'Sign In',
-                    isLoading: vm.isLoading,
-                    onPressed: _submit,
+                  const SizedBox(height: AppSpacing.lg),
+                  AuthActionListCard(
+                    items: [
+                      AuthActionRowItem(
+                        icon: Icons.lock_reset_rounded,
+                        title: hasError ? 'Reset password' : 'Forgot password?',
+                        subtitle: hasError
+                            ? 'Recover access securely'
+                            : 'Reset your account password',
+                        onTap: vm.isLoading ? null : widget.onForgotPassword,
+                      ),
+                    ],
                   ),
                   if (!hasError) ...[
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: AppSpacing.lg),
                     XfxButton(
                       label: 'Continue with passkey',
                       variant: XfxButtonVariant.secondary,
+                      icon: Icons.fingerprint_rounded,
                       onPressed:
                           vm.isLoading ? null : widget.onContinueWithPasskey,
                     ),
                   ],
+                  const SizedBox(height: AppSpacing.lg),
                 ],
               ),
             ),
@@ -186,12 +205,14 @@ class BiometricUnlockScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final typography = context.typography;
 
     return AnimatedBuilder(
       animation: securityViewModel,
       builder: (context, _) {
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: XfxAppBar(
             showBrandTitle: true,
             onBack: onBack,
@@ -201,35 +222,39 @@ class BiometricUnlockScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Unlock with your device', style: typography.pageTitle),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Only enable biometric unlock on a device you control.',
-                  style: typography.bodyMuted,
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                if (securityViewModel.error != null)
-                  AuthErrorBanner(error: securityViewModel.error!),
-                XfxCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Use device authentication',
-                        style: typography.cardTitle,
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        'Unlock with Face ID, Touch ID or your screen lock.',
-                        style: typography.bodyMuted,
-                      ),
-                    ],
-                  ),
+                const AuthHeroHeader(
+                  icon: Icons.fingerprint_rounded,
+                  badgeLabel: 'Quick unlock',
+                  emphasizedBadge: true,
+                  title: 'Unlock with your device',
+                  subtitle:
+                      'Only enable biometric unlock on a device you control.',
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                Text(
-                  'Financial actions may still require additional verification.',
-                  style: typography.caption,
+                if (securityViewModel.error != null)
+                  AuthErrorBanner(error: securityViewModel.error!),
+                const AuthInfoCard(
+                  icon: Icons.verified_user_outlined,
+                  title: 'Use device authentication',
+                  body: 'Unlock with Face ID, Touch ID or your screen lock.',
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: AppSpacing.iconXs,
+                      color: colors.textMuted,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        'Financial actions may still require additional verification.',
+                        style: typography.caption,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 XfxButton(

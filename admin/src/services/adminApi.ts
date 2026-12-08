@@ -1,8 +1,12 @@
 import { httpsCallable } from 'firebase/functions';
 import { functions } from './firebase';
 import type {
+  AccountRequestRecord,
   AdminInvestorDetail,
   AdminInvestorSummary,
+  AdminLoginRateLimitResult,
+  AdminReferralCommission,
+  AdminReferralRecord,
   AdminRole,
   AdminUserRecord,
   AuditLogRecord,
@@ -16,8 +20,15 @@ import type {
   PerformanceAdminRecord,
   PlatformSettingsRecord,
   ProviderStatusOverview,
+  ReferralConfig,
+  ReferralOverview,
+  ReverseReferralCommissionInput,
   SubscriptionAdminRecord,
+  SupportConversationSummary,
+  SupportMessageRecord,
+  SupportStatus,
   TransactionAdminRecord,
+  UpdateReferralConfigInput,
   WithdrawalAdminRecord,
 } from '../types/admin';
 
@@ -28,10 +39,19 @@ async function call<TReq, TRes>(name: string, payload?: TReq): Promise<TRes> {
 }
 
 export const adminApi = {
+  // Auth security
+  checkAdminLoginRateLimit: (email: string) =>
+    call<{ email: string }, AdminLoginRateLimitResult>('checkAdminLoginRateLimit', { email }),
+  recordAdminLoginAttempt: (email: string, success: boolean) =>
+    call<{ email: string; success: boolean }, AdminLoginRateLimitResult>('recordAdminLoginAttempt', {
+      email,
+      success,
+    }),
+
   // Overview
   getOverviewMetrics: () => call<void, OverviewMetrics>('adminGetOverviewMetrics'),
 
-  // Investors & KYC
+  // Investors, KYC & Account Requests
   listInvestors: (params?: { search?: string; status?: string; kycStatus?: string }) =>
     call<typeof params, { items: AdminInvestorSummary[] }>('adminListInvestors', params),
   getInvestorDetail: (uid: string) =>
@@ -42,6 +62,39 @@ export const adminApi = {
     call<typeof params, { items: KycAdminRecord[] }>('adminListKycQueue', params),
   reviewKycSubmission: (params: { uid: string; decision: 'verified' | 'rejected'; rejectionReason?: string }) =>
     call<typeof params, { ok: true }>('adminReviewKyc', params),
+  listAccountRequests: (params?: { status?: string; type?: string }) =>
+    call<typeof params, { items: AccountRequestRecord[] }>('adminListAccountRequests', params),
+  resolveAccountRequest: (params: {
+    requestId: string;
+    decision: 'approved' | 'rejected';
+    reason: string;
+  }) => call<typeof params, { ok: true; status: string }>('adminResolveAccountRequest', params),
+
+  // Support Messaging
+  listSupportConversations: (params?: { status?: string; search?: string }) =>
+    call<
+      typeof params,
+      {
+        items: SupportConversationSummary[];
+        openCount: number;
+        totalUnreadByAdmin: number;
+      }
+    >('adminListSupportConversations', params),
+  getSupportConversation: (conversationId: string) =>
+    call<
+      { conversationId: string },
+      {
+        conversation: SupportConversationSummary;
+        messages: SupportMessageRecord[];
+      }
+    >('adminGetSupportConversation', { conversationId }),
+  replySupportConversation: (params: { conversationId: string; message: string }) =>
+    call<typeof params, { messageId: string; ok: true }>('adminReplySupportConversation', params),
+  updateSupportStatus: (params: {
+    conversationId: string;
+    status: SupportStatus;
+    reason?: string;
+  }) => call<typeof params, { ok: true; status: SupportStatus }>('adminUpdateSupportStatus', params),
 
   // Packages & Subscriptions
   listPackages: () => call<void, { items: PackageAdminConfig[] }>('adminListPackages'),
@@ -61,8 +114,13 @@ export const adminApi = {
     call<{ reference: string }, { status: string; message: string }>('verifyPaymentStatus', { reference }),
 
   // Withdrawals
-  listWithdrawals: (params?: { status?: string; type?: string; currency?: string }) =>
-    call<typeof params, { items: WithdrawalAdminRecord[] }>('adminListWithdrawals', params),
+  listWithdrawals: (params?: {
+    status?: string;
+    type?: string;
+    currency?: string;
+    fromDate?: string;
+    toDate?: string;
+  }) => call<typeof params, { items: WithdrawalAdminRecord[] }>('adminListWithdrawals', params),
   processWithdrawalAction: (params: {
     withdrawalId: string;
     action: 'under_review' | 'approve' | 'reject' | 'processing' | 'paid';
@@ -107,10 +165,42 @@ export const adminApi = {
     notes?: string;
   }) => call<typeof params, { id: string }>('adminRecordCommissionPayout', params),
 
+  // Referral Program
+  getReferralOverview: () => call<void, ReferralOverview>('adminGetReferralOverview'),
+  listReferrals: (params?: { search?: string; status?: string }) =>
+    call<typeof params, { items: AdminReferralRecord[] }>('adminListReferrals', params),
+  listReferralCommissions: (params?: {
+    type?: string;
+    currency?: string;
+    status?: string;
+    userId?: string;
+    fromDate?: string;
+    toDate?: string;
+  }) =>
+    call<typeof params, { items: AdminReferralCommission[] }>(
+      'adminListReferralCommissions',
+      params
+    ),
+  updateReferralConfig: (payload: UpdateReferralConfigInput) =>
+    call<UpdateReferralConfigInput, { ok: true; config: ReferralConfig }>(
+      'adminUpdateReferralConfig',
+      payload
+    ),
+  reverseReferralCommission: (payload: ReverseReferralCommissionInput) =>
+    call<ReverseReferralCommissionInput, { ok: true; reversalId: string; shortfall: number }>(
+      'adminReverseReferralCommission',
+      payload
+    ),
+
   // Administration, Audit, Providers & Settings
   listAdminUsers: () => call<void, { items: AdminUserRecord[] }>('adminListAdminUsers'),
-  assignAdminRole: (params: { email: string; adminRole: AdminRole; reason: string }) =>
-    call<typeof params, { uid: string }>('adminAssignAdminRole', params),
+  assignAdminRole: (params: {
+    email: string;
+    password?: string;
+    displayName?: string;
+    adminRole: AdminRole;
+    reason: string;
+  }) => call<typeof params, { uid: string; created?: boolean }>('adminAssignAdminRole', params),
   revokeAdminRole: (params: { uid: string; reason: string }) =>
     call<typeof params, { ok: true }>('adminRevokeAdminRole', params),
   listAuditLogs: (params?: { action?: string; limit?: number }) =>

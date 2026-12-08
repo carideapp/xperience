@@ -5,8 +5,8 @@
   --xfx-bg-light: #ffffff;
   --xfx-surface-light: #f7f6f7;
   --xfx-surface-elevated-light: #ffffff;
-  --xfx-primary-light: #7b263f;
-  --xfx-primary-dark-light: #53172b;
+  --xfx-primary-light: #157f4d;
+  --xfx-primary-dark-light: #0f5e38;
   --xfx-on-primary-light: #ffffff;
   --xfx-text-primary-light: #191619;
   --xfx-text-secondary-light: #777078;
@@ -20,14 +20,14 @@
   --xfx-warning-surface-light: #fdf6e7;
   --xfx-error-light: #b42318;
   --xfx-error-surface-light: #fef2f2;
-  --xfx-info-surface-light: #f8eff2;
+  --xfx-info-surface-light: #ecf7f1;
 
   /* Dark Palette */
   --xfx-bg-dark: #121212;
   --xfx-surface-dark: #1c1a1d;
   --xfx-surface-elevated-dark: #242126;
-  --xfx-primary-dark-mode: #c45b78;
-  --xfx-primary-dark-dark: #9e3d59;
+  --xfx-primary-dark-mode: #22a867;
+  --xfx-primary-dark-dark: #188550;
   --xfx-on-primary-dark: #ffffff;
   --xfx-text-primary-dark: #f7f6f7;
   --xfx-text-secondary-dark: #a9a2aa;
@@ -41,7 +41,7 @@
   --xfx-warning-surface-dark: #2c220f;
   --xfx-error-dark: #f87171;
   --xfx-error-surface-dark: #2f1517;
-  --xfx-info-surface-dark: #2a1820;
+  --xfx-info-surface-dark: #132a1e;
 
   /* Active Semantic Tokens (Light default) */
   --color-bg: var(--xfx-bg-light);

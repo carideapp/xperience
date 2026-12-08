@@ -17,12 +17,20 @@ rules_version = '2';
 //   - kycStatus: string (server-managed, immutable by client)
 //   - accountStatus: string (server-managed, immutable by client)
 //   - role: string (server-managed, immutable by client)
+//   - referralCode: string (server-managed, immutable by client)
+//   - referredBy: string (server-managed, immutable by client)
+//   - referredByCode: string (server-managed, immutable by client)
+//   - referredAt: timestamp (server-managed, immutable by client)
 //   - preferredLanguage: string (2..16 chars, owner-editable)
 //   - notificationPreferences: map (<= 20 keys, owner-editable)
 //   - createdAt: timestamp (immutable)
 //
 // Collection: wallets/{uid}
 //   - Authoritative NGN/USD balances. Owner read only; zero client writes.
+//
+// Collection: virtual_accounts/{uid}
+//   - Personal static NGN virtual account metadata (never stores raw BVN).
+//   - Owner read only; zero client writes (managed strictly via Cloud Functions).
 //
 // Collections (user-owned, server-written):
 //   - wallet_transactions/{id} (userId == auth.uid)
@@ -48,11 +56,29 @@ rules_version = '2';
 // Document: platform_settings/global
 //   - Authenticated read; admin write with strict schema validation.
 //
+// Document: platform_settings/referral_config
+//   - Authenticated read; zero client writes (managed via Cloud Functions).
+//
+// Collection: referral_wallets/{uid}
+//   - Authoritative NGN/USD referral commission balances. Owner read only; zero client writes.
+//
+// Collections (referral system, user-scoped read, server-written):
+//   - referral_wallet_transactions/{id} (userId == auth.uid)
+//   - referral_commissions/{id} (referrerId == auth.uid)
+//
 // Collection: performance_records/{id}
 //   - Authenticated read only when status in ['approved', 'revised'].
 //   - Admin / investment_manager read all. Zero client writes.
 //
+// Collection: support_conversations/{conversationId}
+//   - Owner read only (userId == auth.uid); zero client writes (Cloud Functions only).
+//   - Subcollection: messages/{messageId}
+//     - Owner read only (parent conversation userId == auth.uid); zero client writes.
+//
 // Restricted Server-Only / Admin-Only Collections:
+//   - admin_login_attempts/{attemptId}: zero client read/write (server-only login rate limiting)
+//   - referral_codes/{code}: zero client read/write
+//   - referrals/{referredUserId}: zero client read/write
 //   - otp_challenges/{id}: zero client read/write
 //   - user_security/{uid}: zero client read/write
 //   - audit_logs/{id}: super_admin read only; zero client writes
@@ -152,6 +178,10 @@ service cloud.firestore {
         'kycStatus',
         'accountStatus',
         'role',
+        'referralCode',
+        'referredBy',
+        'referredByCode',
+        'referredAt',
         'createdAt'
       ];
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(editableFields) &&
@@ -228,6 +258,10 @@ service cloud.firestore {
         'saturdayWindowEndMinute',
         'minWithdrawalNgn',
         'minWithdrawalUsd',
+        'maintenanceMode',
+        'maintenanceMessage',
+        'supportEmail',
+        'supportPhone',
         'updatedAt',
         'updatedBy'
       ];
@@ -250,6 +284,10 @@ service cloud.firestore {
              data.saturdayWindowEndMinute >= 0 && data.saturdayWindowEndMinute <= 59 &&
              isValidOptionalNonNegativeNumber('minWithdrawalNgn') &&
              isValidOptionalNonNegativeNumber('minWithdrawalUsd') &&
+             (!('maintenanceMode' in data) || data.maintenanceMode is bool) &&
+             isValidOptionalString('maintenanceMessage', 0, 500) &&
+             isValidOptionalString('supportEmail', 0, 200) &&
+             isValidOptionalString('supportPhone', 0, 50) &&
              isValidOptionalString('updatedBy', 1, 128);
     }
 
@@ -272,6 +310,11 @@ service cloud.firestore {
     // Financial Wallets, Ledger, Subscriptions, Investments & Withdrawals
     // -------------------------------------------------------------------------
     match /wallets/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    match /virtual_accounts/{uid} {
       allow read: if isOwner(uid);
       allow write: if false;
     }
@@ -346,6 +389,37 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /platform_settings/referral_config {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Referral & Profit-Sharing System
+    // -------------------------------------------------------------------------
+    match /referral_codes/{code} {
+      allow read, write: if false;
+    }
+
+    match /referrals/{referredUserId} {
+      allow read, write: if false;
+    }
+
+    match /referral_wallets/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    match /referral_wallet_transactions/{id} {
+      allow read: if isDocOwner();
+      allow write: if false;
+    }
+
+    match /referral_commissions/{id} {
+      allow read: if isAuthenticated() && resource != null && resource.data.referrerId == request.auth.uid;
+      allow write: if false;
+    }
+
     match /performance_records/{id} {
       allow read: if (isAuthenticated() && resource.data.status in ['approved', 'revised']) ||
                      isInvestmentManager() ||
@@ -354,8 +428,26 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
+    // Support Conversations & Messages
+    // -------------------------------------------------------------------------
+    match /support_conversations/{conversationId} {
+      allow read: if isAuthenticated() && resource != null && resource.data.userId == request.auth.uid;
+      allow write: if false;
+
+      match /messages/{messageId} {
+        allow read: if isAuthenticated() &&
+                       get(/databases/$(database)/documents/support_conversations/$(conversationId)).data.userId == request.auth.uid;
+        allow write: if false;
+      }
+    }
+
+    // -------------------------------------------------------------------------
     // Restricted Server-Only & Privileged Collections
     // -------------------------------------------------------------------------
+    match /admin_login_attempts/{attemptId} {
+      allow read, write: if false;
+    }
+
     match /otp_challenges/{id} {
       allow read, write: if false;
     }

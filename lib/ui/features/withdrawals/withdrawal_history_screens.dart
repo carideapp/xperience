@@ -48,19 +48,29 @@ class _WithdrawalHistoryScreenState extends State<WithdrawalHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<WithdrawalsViewModel>();
+    final colors = context.colors;
     final typography = context.typography;
     final allWithdrawals = vm.withdrawals;
     final filtered = vm.filteredWithdrawals;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
-      body: _buildBody(context, vm, typography, allWithdrawals, filtered),
+      body: _buildBody(
+        context,
+        vm,
+        colors,
+        typography,
+        allWithdrawals,
+        filtered,
+      ),
     );
   }
 
   Widget _buildBody(
     BuildContext context,
     WithdrawalsViewModel vm,
+    AppSemanticColors colors,
     AppTypographyExtension typography,
     List<WithdrawalRecord> allWithdrawals,
     List<WithdrawalRecord> filtered,
@@ -101,14 +111,41 @@ class _WithdrawalHistoryScreenState extends State<WithdrawalHistoryScreen> {
           ),
           const SizedBox(height: AppSpacing.lg),
           XfxCard(
-            child: Column(
+            elevated: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Clear records, from the start', style: typography.cardTitle),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Request eligible profit during the Saturday window or withdraw matured capital.',
-                  style: typography.bodyMuted,
+                Container(
+                  width: AppSpacing.iconBadgeSize,
+                  height: AppSpacing.iconBadgeSize,
+                  decoration: BoxDecoration(
+                    color: colors.accentTintSurface,
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.receipt_long_rounded,
+                    size: AppSpacing.iconSm,
+                    color: colors.primary,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Clear records, from the start',
+                        style: typography.cardTitle,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'Request eligible profit during the Saturday window or withdraw matured capital.',
+                        style: typography.bodyMuted,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -135,9 +172,32 @@ class _WithdrawalHistoryScreenState extends State<WithdrawalHistoryScreen> {
           ),
           const SizedBox(height: AppSpacing.lg),
           XfxCard(
-            child: Text(
-              'Your wallet balance and eligible funds remain visible.',
-              style: typography.bodyMuted,
+            elevated: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Row(
+              children: [
+                Container(
+                  width: AppSpacing.iconBadgeSize,
+                  height: AppSpacing.iconBadgeSize,
+                  decoration: BoxDecoration(
+                    color: colors.infoSurface,
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.filter_list_off_rounded,
+                    size: AppSpacing.iconSm,
+                    color: colors.primary,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    'Your wallet balance and eligible funds remain visible.',
+                    style: typography.bodyMuted,
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.xl),
@@ -165,44 +225,81 @@ class _WithdrawalHistoryScreenState extends State<WithdrawalHistoryScreen> {
     return ListView(
       padding: AppSpacing.screenPadding,
       children: [
-        Text('Withdrawal history', style: typography.pageTitle),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          'All currencies are shown separately.',
-          style: typography.bodyMuted,
+        _HistorySummaryHeroCard(
+          recordCount: filtered.length,
+          hasActiveFilters: vm.historyFilter.hasActiveFilters,
+          onFilterTap: () => _openFilterSheet(context, vm),
         ),
-        const SizedBox(height: AppSpacing.md),
-        XfxTextField(
-          label: 'Search reference or account',
-          controller: _searchController,
-          hint: 'e.g. XFX-WD or bank name',
-          onChanged: (value) {
-            vm.updateHistoryFilter(
-              vm.historyFilter.copyWith(searchQuery: value),
-            );
-          },
+        const SizedBox(height: AppSpacing.lg),
+        XfxCard(
+          elevated: true,
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: XfxTextField(
+            label: 'Search reference or account',
+            controller: _searchController,
+            hint: 'e.g. XFX-WD or bank name',
+            onChanged: (value) {
+              vm.updateHistoryFilter(
+                vm.historyFilter.copyWith(searchQuery: value),
+              );
+            },
+          ),
         ),
         const SizedBox(height: AppSpacing.md),
         ...filtered.map(
-          (record) => XfxNavRow(
-            title:
-                '${AppFormatters.formatCurrency(record.amount, currency: record.currency)} · ${WithdrawalFormatters.shortTypeLabel(record.type)}',
-            subtitle:
-                '${AppFormatters.formatDate(record.requestedAt)} · ${WithdrawalFormatters.statusLabel(record.status)}\n${record.destinationSummary} · ${record.reference}',
-            onTap: () => _openDetails(context, vm, record),
+          (record) => Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: _WithdrawalHistoryTile(
+              record: record,
+              onTap: () => _openDetails(context, vm, record),
+            ),
           ),
         ),
-        XfxNavRow(
-          title: 'Filter history',
-          subtitle: 'Date · Type · Status · Currency',
-          showDivider: false,
+        XfxCard(
+          elevated: true,
           onTap: () => _openFilterSheet(context, vm),
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Row(
+            children: [
+              Container(
+                width: AppSpacing.iconBadgeSize,
+                height: AppSpacing.iconBadgeSize,
+                decoration: BoxDecoration(
+                  color: colors.accentTintSurface,
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.tune_rounded,
+                  size: AppSpacing.iconSm,
+                  color: colors.primary,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Filter history', style: typography.cardTitle),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      'Date · Type · Status · Currency',
+                      style: typography.caption,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              const _HistoryArrowChip(),
+            ],
+          ),
         ),
         const SizedBox(height: AppSpacing.xl),
         XfxButton(
           label: 'View latest request',
           onPressed: () => _openDetails(context, vm, latest),
         ),
+        const SizedBox(height: AppSpacing.lg),
       ],
     );
   }
@@ -415,6 +512,7 @@ class WithdrawalDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<WithdrawalsViewModel>();
+    final colors = context.colors;
     final typography = context.typography;
     final liveRecord = vm.withdrawals.cast<WithdrawalRecord?>().firstWhere(
           (w) => w?.id == record.id,
@@ -435,57 +533,57 @@ class WithdrawalDetailsScreen extends StatelessWidget {
     };
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: ListView(
         padding: AppSpacing.screenPadding,
         children: [
-          Text('Withdrawal details', style: typography.pageTitle),
-          const SizedBox(height: AppSpacing.sm),
-          Text(liveRecord.reference, style: typography.bodyMuted),
+          _RecordHeroCard(
+            icon: Icons.receipt_long_rounded,
+            title: 'Withdrawal details',
+            subtitle: WithdrawalFormatters.typeLabel(liveRecord.type),
+            amountText: AppFormatters.formatCurrency(
+              liveRecord.amount,
+              currency: liveRecord.currency,
+            ),
+            badgeLabel: WithdrawalFormatters.statusLabel(liveRecord.status),
+            footnote: liveRecord.reference,
+          ),
           const SizedBox(height: AppSpacing.lg),
           XfxCard(
+            elevated: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  AppFormatters.formatCurrency(
-                    liveRecord.amount,
-                    currency: liveRecord.currency,
-                  ),
-                  style: typography.financialMedium,
+                Text('Payout breakdown', style: typography.cardTitle),
+                const SizedBox(height: AppSpacing.md),
+                XfxKeyValueRow(
+                  label: 'Destination',
+                  value: liveRecord.destinationSummary,
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  '${WithdrawalFormatters.typeLabel(liveRecord.type)} · ${WithdrawalFormatters.statusLabel(liveRecord.status)}',
-                  style: typography.bodyMuted,
+                XfxKeyValueRow(
+                  label: 'Requested',
+                  value: AppFormatters.formatDateTime(liveRecord.requestedAt),
+                ),
+                XfxKeyValueRow(
+                  label: 'Approval history',
+                  value: WithdrawalFormatters.timelineSummary(liveRecord),
+                ),
+                XfxKeyValueRow(
+                  label: 'Payout status',
+                  value: payoutStatusLabel,
+                ),
+                XfxKeyValueRow(
+                  label: 'Provider reference',
+                  value: liveRecord.status == WithdrawalStatus.paid ||
+                          liveRecord.status == WithdrawalStatus.processing
+                      ? liveRecord.reference
+                      : 'Available after payout initiation',
+                  showDivider: false,
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          XfxKeyValueRow(
-            label: 'Destination',
-            value: liveRecord.destinationSummary,
-          ),
-          XfxKeyValueRow(
-            label: 'Requested',
-            value: AppFormatters.formatDateTime(liveRecord.requestedAt),
-          ),
-          XfxKeyValueRow(
-            label: 'Approval history',
-            value: WithdrawalFormatters.timelineSummary(liveRecord),
-          ),
-          XfxKeyValueRow(
-            label: 'Payout status',
-            value: payoutStatusLabel,
-          ),
-          XfxKeyValueRow(
-            label: 'Provider reference',
-            value: liveRecord.status == WithdrawalStatus.paid ||
-                    liveRecord.status == WithdrawalStatus.processing
-                ? liveRecord.reference
-                : 'Available after payout initiation',
-            showDivider: false,
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
@@ -531,6 +629,7 @@ class WithdrawalStatusScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<WithdrawalsViewModel>();
+    final colors = context.colors;
     final typography = context.typography;
     final liveRecord = vm.withdrawals.cast<WithdrawalRecord?>().firstWhere(
           (w) => w?.id == record.id,
@@ -548,62 +647,72 @@ class WithdrawalStatusScreen extends StatelessWidget {
     };
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: ListView(
         padding: AppSpacing.screenPadding,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  WithdrawalFormatters.statusLabel(status),
-                  style: typography.pageTitle,
-                ),
-              ),
-              XfxStatusBadge(
-                label: WithdrawalFormatters.statusLabel(status),
-                tone: WithdrawalFormatters.statusTone(status),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            WithdrawalFormatters.statusSubtitle(status),
-            style: typography.bodyMuted,
+          _RecordHeroCard(
+            icon: _statusIcon(status),
+            title: WithdrawalFormatters.statusLabel(status),
+            subtitle: WithdrawalFormatters.typeLabel(liveRecord.type),
+            amountText: AppFormatters.formatCurrency(
+              liveRecord.amount,
+              currency: liveRecord.currency,
+            ),
+            badgeLabel: WithdrawalFormatters.statusLabel(status),
+            footnote: WithdrawalFormatters.statusSubtitle(status),
           ),
           const SizedBox(height: AppSpacing.lg),
           XfxCard(
+            elevated: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  AppFormatters.formatCurrency(
-                    liveRecord.amount,
-                    currency: liveRecord.currency,
-                  ),
-                  style: typography.financialMedium,
+                Row(
+                  children: [
+                    Container(
+                      width: AppSpacing.iconBadgeSize,
+                      height: AppSpacing.iconBadgeSize,
+                      decoration: BoxDecoration(
+                        color: _statusSurface(status, colors),
+                        borderRadius:
+                            BorderRadius.circular(AppSpacing.radiusMd),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        _statusIcon(status),
+                        size: AppSpacing.iconSm,
+                        color: _statusColor(status, colors),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Text('Status timeline', style: typography.cardTitle),
+                    ),
+                    XfxStatusBadge(
+                      label: WithdrawalFormatters.statusLabel(status),
+                      tone: WithdrawalFormatters.statusTone(status),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  '${WithdrawalFormatters.typeLabel(liveRecord.type)} · ${WithdrawalFormatters.statusLabel(status)}',
-                  style: typography.bodyMuted,
+                const SizedBox(height: AppSpacing.md),
+                XfxKeyValueRow(
+                  label: 'Reference',
+                  value: liveRecord.reference,
+                ),
+                XfxKeyValueRow(
+                  label: 'Destination',
+                  value: liveRecord.destinationSummary,
+                ),
+                XfxKeyValueRow(
+                  label: 'Progress',
+                  value: WithdrawalFormatters.timelineSummary(liveRecord),
+                  showDivider: false,
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          XfxKeyValueRow(
-            label: 'Reference',
-            value: liveRecord.reference,
-          ),
-          XfxKeyValueRow(
-            label: 'Destination',
-            value: liveRecord.destinationSummary,
-          ),
-          XfxKeyValueRow(
-            label: 'Progress',
-            value: WithdrawalFormatters.timelineSummary(liveRecord),
-            showDivider: false,
           ),
           const SizedBox(height: AppSpacing.md),
           Text(footerNote, style: typography.bodyMuted),
@@ -635,4 +744,546 @@ class WithdrawalStatusScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+class _HistorySummaryHeroCard extends StatelessWidget {
+  const _HistorySummaryHeroCard({
+    required this.recordCount,
+    required this.hasActiveFilters,
+    required this.onFilterTap,
+  });
+
+  final int recordCount;
+  final bool hasActiveFilters;
+  final VoidCallback onFilterTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final typography = context.typography;
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            colors.heroGradientStart,
+            colors.heroGradientEnd,
+          ],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.cardShadow,
+            blurRadius: AppSpacing.cardShadowBlur,
+            offset: const Offset(0, AppSpacing.cardShadowOffsetY),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -AppSpacing.xxxl,
+              top: -AppSpacing.xxxl,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSpacing.huge * 2.8,
+                  height: AppSpacing.huge * 2.8,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.heroSurface,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: -AppSpacing.huge,
+              bottom: -AppSpacing.huge,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSpacing.huge * 2.0,
+                  height: AppSpacing.huge * 2.0,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.heroSurface,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: AppSpacing.iconBadgeSize,
+                        height: AppSpacing.iconBadgeSize,
+                        decoration: BoxDecoration(
+                          color: colors.heroSurface,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusMd),
+                          border: Border.all(
+                            color: colors.heroBorder,
+                            width: AppSpacing.borderHairline,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.receipt_long_rounded,
+                          size: AppSpacing.iconSm,
+                          color: colors.onPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Withdrawal history',
+                              style: typography.appBarTitle.copyWith(
+                                color: colors.onPrimary,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: AppSpacing.xxs),
+                            Text(
+                              'All currencies are shown separately.',
+                              style: typography.caption.copyWith(
+                                color: colors.heroTextMuted,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.heroSurface,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusPill),
+                          border: Border.all(
+                            color: colors.heroBorder,
+                            width: AppSpacing.borderHairline,
+                          ),
+                        ),
+                        child: Text(
+                          '$recordCount ${recordCount == 1 ? 'request' : 'requests'}',
+                          style: typography.captionStrong.copyWith(
+                            color: colors.onPrimary,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      Material(
+                        color: colors.transparent,
+                        borderRadius:
+                            BorderRadius.circular(AppSpacing.radiusPill),
+                        child: InkWell(
+                          onTap: onFilterTap,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusPill),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: AppSpacing.xs,
+                            ),
+                            decoration: BoxDecoration(
+                              color: hasActiveFilters
+                                  ? colors.heroAccent
+                                  : colors.heroSurface,
+                              borderRadius: BorderRadius.circular(
+                                AppSpacing.radiusPill,
+                              ),
+                              border: hasActiveFilters
+                                  ? null
+                                  : Border.all(
+                                      color: colors.heroBorder,
+                                      width: AppSpacing.borderHairline,
+                                    ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.tune_rounded,
+                                  size: AppSpacing.iconXs,
+                                  color: hasActiveFilters
+                                      ? colors.onHeroAccent
+                                      : colors.onPrimary,
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                                Text(
+                                  hasActiveFilters ? 'Filtered' : 'Filter',
+                                  style: typography.captionStrong.copyWith(
+                                    color: hasActiveFilters
+                                        ? colors.onHeroAccent
+                                        : colors.onPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WithdrawalHistoryTile extends StatelessWidget {
+  const _WithdrawalHistoryTile({
+    required this.record,
+    required this.onTap,
+  });
+
+  final WithdrawalRecord record;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final typography = context.typography;
+
+    return XfxCard(
+      elevated: true,
+      onTap: onTap,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: AppSpacing.iconBadgeSize,
+            height: AppSpacing.iconBadgeSize,
+            decoration: BoxDecoration(
+              color: _statusSurface(record.status, colors),
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              _statusIcon(record.status),
+              size: AppSpacing.iconSm,
+              color: _statusColor(record.status, colors),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '${AppFormatters.formatCurrency(record.amount, currency: record.currency)} · ${WithdrawalFormatters.shortTypeLabel(record.type)}',
+                          style: typography.financialRow,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    XfxStatusBadge(
+                      label: WithdrawalFormatters.statusLabel(record.status),
+                      tone: WithdrawalFormatters.statusTone(record.status),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  '${AppFormatters.formatDate(record.requestedAt)} · ${record.destinationSummary}',
+                  style: typography.caption,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  record.reference,
+                  style: typography.caption.copyWith(color: colors.textMuted),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          const _HistoryArrowChip(),
+        ],
+      ),
+    );
+  }
+}
+
+class _RecordHeroCard extends StatelessWidget {
+  const _RecordHeroCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.amountText,
+    required this.badgeLabel,
+    required this.footnote,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String amountText;
+  final String badgeLabel;
+  final String footnote;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final typography = context.typography;
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            colors.heroGradientStart,
+            colors.heroGradientEnd,
+          ],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.cardShadow,
+            blurRadius: AppSpacing.cardShadowBlur,
+            offset: const Offset(0, AppSpacing.cardShadowOffsetY),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -AppSpacing.xxxl,
+              top: -AppSpacing.xxxl,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSpacing.huge * 3.0,
+                  height: AppSpacing.huge * 3.0,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.heroSurface,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: -AppSpacing.huge,
+              bottom: -AppSpacing.huge,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSpacing.huge * 2.2,
+                  height: AppSpacing.huge * 2.2,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.heroSurface,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: AppSpacing.iconBadgeSize,
+                        height: AppSpacing.iconBadgeSize,
+                        decoration: BoxDecoration(
+                          color: colors.heroSurface,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusMd),
+                          border: Border.all(
+                            color: colors.heroBorder,
+                            width: AppSpacing.borderHairline,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          icon,
+                          size: AppSpacing.iconSm,
+                          color: colors.onPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: typography.cardTitle.copyWith(
+                            color: colors.onPrimary,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.heroAccent,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusPill),
+                        ),
+                        child: Text(
+                          badgeLabel,
+                          style: typography.captionStrong.copyWith(
+                            color: colors.onHeroAccent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    subtitle,
+                    style: typography.bodyMuted.copyWith(
+                      color: colors.heroTextMuted,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      amountText,
+                      style: typography.financialHero.copyWith(
+                        color: colors.onPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.heroSurface,
+                      borderRadius:
+                          BorderRadius.circular(AppSpacing.radiusPill),
+                    ),
+                    child: Text(
+                      footnote,
+                      style: typography.caption.copyWith(
+                        color: colors.heroTextMuted,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryArrowChip extends StatelessWidget {
+  const _HistoryArrowChip();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return Container(
+      width: AppSpacing.avatarSm,
+      height: AppSpacing.avatarSm,
+      decoration: BoxDecoration(
+        color: colors.surface,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: colors.border,
+          width: AppSpacing.borderHairline,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.north_east_rounded,
+        size: AppSpacing.iconXs,
+        color: colors.textPrimary,
+      ),
+    );
+  }
+}
+
+IconData _statusIcon(WithdrawalStatus status) {
+  return switch (status) {
+    WithdrawalStatus.paid => Icons.check_circle_outline_rounded,
+    WithdrawalStatus.failed ||
+    WithdrawalStatus.rejected =>
+      Icons.error_outline_rounded,
+    WithdrawalStatus.cancelled => Icons.cancel_outlined,
+    WithdrawalStatus.processing ||
+    WithdrawalStatus.approved =>
+      Icons.sync_rounded,
+    WithdrawalStatus.requested ||
+    WithdrawalStatus.underReview =>
+      Icons.schedule_rounded,
+  };
+}
+
+Color _statusSurface(WithdrawalStatus status, AppSemanticColors colors) {
+  return switch (status) {
+    WithdrawalStatus.paid => colors.successSurface,
+    WithdrawalStatus.failed ||
+    WithdrawalStatus.rejected =>
+      colors.errorSurface,
+    WithdrawalStatus.cancelled => colors.surface,
+    WithdrawalStatus.processing ||
+    WithdrawalStatus.approved =>
+      colors.accentTintSurface,
+    WithdrawalStatus.requested ||
+    WithdrawalStatus.underReview =>
+      colors.warningSurface,
+  };
+}
+
+Color _statusColor(WithdrawalStatus status, AppSemanticColors colors) {
+  return switch (status) {
+    WithdrawalStatus.paid => colors.success,
+    WithdrawalStatus.failed || WithdrawalStatus.rejected => colors.error,
+    WithdrawalStatus.cancelled => colors.textSecondary,
+    WithdrawalStatus.processing || WithdrawalStatus.approved => colors.primary,
+    WithdrawalStatus.requested ||
+    WithdrawalStatus.underReview =>
+      colors.warning,
+  };
 }

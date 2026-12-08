@@ -21,21 +21,25 @@ enum SubscriptionPaymentStep {
 class PackagesSubscriptionsViewModel extends ChangeNotifier {
   PackagesSubscriptionsViewModel({
     required this._repository,
+    this._walletRepository,
   }) {
     _subscribe();
   }
 
   final PackageSubscriptionRepository _repository;
+  final WalletRepository? _walletRepository;
 
   StreamSubscription<List<PackageConfig>>? _packagesSub;
   StreamSubscription<SubscriptionRecord?>? _activeSub;
   StreamSubscription<List<SubscriptionRecord>>? _historySub;
+  StreamSubscription<WalletSummary?>? _walletSub;
 
   // Loading & error state
   bool _isLoadingPackages = true;
   bool _isLoadingSubscription = true;
   bool _isLoadingHistory = true;
   bool _isLoadingConfig = true;
+  bool _isLoadingWalletSummary = false;
   AppException? _error;
 
   // Data
@@ -43,6 +47,7 @@ class PackagesSubscriptionsViewModel extends ChangeNotifier {
   SubscriptionRecord? _activeSubscription;
   List<SubscriptionRecord> _history = const [];
   PlatformConfig? _platformConfig;
+  WalletSummary? _walletSummary;
 
   // Listing / filter state
   AppCurrency _selectedCurrency = AppCurrency.ngn;
@@ -51,7 +56,7 @@ class PackagesSubscriptionsViewModel extends ChangeNotifier {
 
   // Checkout & payment state
   PackageConfig? _selectedPackage;
-  String? _selectedPaymentMethod;
+  String? _selectedPaymentMethod = 'wallet';
   bool _termsAccepted = false;
   String? _termsValidationError;
   bool _isRenewFlow = false;
@@ -61,6 +66,7 @@ class PackagesSubscriptionsViewModel extends ChangeNotifier {
   String? _paymentUrl;
   AppException? _paymentError;
   SubscriptionRecord? _verifiedSubscription;
+  InsufficientWalletBalanceDetails? _insufficientBalanceDetails;
 
   // Getters
   bool get isLoading =>
@@ -75,6 +81,12 @@ class PackagesSubscriptionsViewModel extends ChangeNotifier {
   SubscriptionRecord? get activeSubscription => _activeSubscription;
   List<SubscriptionRecord> get history => _history;
   PlatformConfig? get platformConfig => _platformConfig;
+  WalletSummary? get walletSummary => _walletSummary;
+  bool get isLoadingWalletSummary => _isLoadingWalletSummary;
+  double? get availableWalletBalanceForSelectedCurrency =>
+      _walletSummary?.availableFor(_selectedCurrency);
+  InsufficientWalletBalanceDetails? get insufficientBalanceDetails =>
+      _insufficientBalanceDetails;
 
   AppCurrency get selectedCurrency => _selectedCurrency;
   String get searchQuery => _searchQuery;
@@ -134,11 +146,7 @@ class PackagesSubscriptionsViewModel extends ChangeNotifier {
     final pkg = _selectedPackage;
     if (pkg == null) return false;
     if (!pkg.isConfiguredFor(_selectedCurrency)) return false;
-    if (!isPaymentServiceConfigured) return false;
-    if (_selectedPaymentMethod == null || _selectedPaymentMethod!.isEmpty) {
-      return false;
-    }
-    return true;
+    return _termsAccepted;
   }
 
   void _subscribe() {
@@ -197,6 +205,22 @@ class PackagesSubscriptionsViewModel extends ChangeNotifier {
       },
     );
 
+    _walletSub?.cancel();
+    if (_walletRepository != null) {
+      _isLoadingWalletSummary = true;
+      _walletSub = _walletRepository.watchWalletSummary().listen(
+        (summary) {
+          _walletSummary = summary;
+          _isLoadingWalletSummary = false;
+          notifyListeners();
+        },
+        onError: (_) {
+          _isLoadingWalletSummary = false;
+          notifyListeners();
+        },
+      );
+    }
+
     loadPlatformConfig();
   }
 
@@ -209,10 +233,6 @@ class PackagesSubscriptionsViewModel extends ChangeNotifier {
       if (config != null) {
         if (!enabledCurrencies.contains(_selectedCurrency)) {
           _selectedCurrency = enabledCurrencies.first;
-        }
-        if (_selectedPaymentMethod == null &&
-            config.enabledPaymentMethods.isNotEmpty) {
-          _selectedPaymentMethod = config.enabledPaymentMethods.first;
         }
       }
     } catch (err) {
@@ -230,6 +250,13 @@ class PackagesSubscriptionsViewModel extends ChangeNotifier {
   void setCurrency(AppCurrency currency) {
     if (_selectedCurrency == currency) return;
     _selectedCurrency = currency;
+    _insufficientBalanceDetails = null;
+    notifyListeners();
+  }
+
+  void clearInsufficientBalance() {
+    if (_insufficientBalanceDetails == null) return;
+    _insufficientBalanceDetails = null;
     notifyListeners();
   }
 
@@ -258,16 +285,15 @@ class PackagesSubscriptionsViewModel extends ChangeNotifier {
   }) {
     _selectedPackage = package;
     _isRenewFlow = isRenew;
+    _selectedPaymentMethod = 'wallet';
     _termsAccepted = false;
     _termsValidationError = null;
     _paymentError = null;
     _paymentReference = null;
     _paymentUrl = null;
     _verifiedSubscription = null;
+    _insufficientBalanceDetails = null;
     _paymentStep = SubscriptionPaymentStep.checkout;
-    if (_selectedPaymentMethod == null && enabledPaymentMethods.isNotEmpty) {
-      _selectedPaymentMethod = enabledPaymentMethods.first;
-    }
     notifyListeners();
   }
 
@@ -294,9 +320,11 @@ class PackagesSubscriptionsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Validates checkout terms and initiates live payment with the backend.
+  /// Validates checkout terms and pays for the subscription from the user's wallet.
   Future<bool> initiatePayment() async {
     if (_isSubmitting) return false;
+
+    _insufficientBalanceDetails = null;
 
     final pkg = _selectedPackage;
     if (pkg == null) {
@@ -308,28 +336,11 @@ class PackagesSubscriptionsViewModel extends ChangeNotifier {
       return false;
     }
 
-    if (!pkg.isConfiguredFor(_selectedCurrency)) {
+    final price = pkg.priceFor(_selectedCurrency);
+    if (!pkg.isConfiguredFor(_selectedCurrency) || price == null) {
       _paymentError = const AppException(
         kind: AppErrorKind.unconfigured,
         message: 'Price not configured for the selected currency.',
-      );
-      notifyListeners();
-      return false;
-    }
-
-    if (!isPaymentServiceConfigured) {
-      _paymentError = const AppException(
-        kind: AppErrorKind.unconfigured,
-        message: 'Payment service is not configured yet.',
-      );
-      notifyListeners();
-      return false;
-    }
-
-    if (_selectedPaymentMethod == null || _selectedPaymentMethod!.isEmpty) {
-      _paymentError = const AppException(
-        kind: AppErrorKind.validation,
-        message: 'Select a payment method to continue.',
       );
       notifyListeners();
       return false;
@@ -342,6 +353,19 @@ class PackagesSubscriptionsViewModel extends ChangeNotifier {
       return false;
     }
 
+    if (_walletSummary != null) {
+      final available = _walletSummary!.availableFor(_selectedCurrency);
+      if (available + 0.0001 < price) {
+        _insufficientBalanceDetails = InsufficientWalletBalanceDetails(
+          currency: _selectedCurrency,
+          requiredAmount: price,
+          availableBalance: available,
+        );
+        notifyListeners();
+        return false;
+      }
+    }
+
     _isSubmitting = true;
     _paymentError = null;
     _termsValidationError = null;
@@ -351,12 +375,16 @@ class PackagesSubscriptionsViewModel extends ChangeNotifier {
       final result = await _repository.initiateSubscriptionPayment(
         packageId: pkg.id,
         currency: _selectedCurrency,
-        paymentMethod: _selectedPaymentMethod!,
+        paymentMethod: 'wallet',
       );
       _paymentReference = result.reference;
       _paymentUrl = result.paymentUrl;
-      _paymentStep = SubscriptionPaymentStep.initiation;
+      _verifiedSubscription = result.subscription;
+      _paymentStep = SubscriptionPaymentStep.successful;
       return true;
+    } on InsufficientWalletBalanceException catch (err) {
+      _insufficientBalanceDetails = err.details;
+      return false;
     } catch (err) {
       _paymentError = AppException.from(err);
       _paymentStep = SubscriptionPaymentStep.failed;
@@ -426,6 +454,7 @@ class PackagesSubscriptionsViewModel extends ChangeNotifier {
     _packagesSub?.cancel();
     _activeSub?.cancel();
     _historySub?.cancel();
+    _walletSub?.cancel();
     super.dispose();
   }
 }

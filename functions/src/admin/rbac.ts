@@ -24,10 +24,14 @@ export type AdminPermission =
   | 'approve_performance'
   | 'view_commissions'
   | 'manage_commissions'
+  | 'view_referrals'
+  | 'manage_referrals'
   | 'manage_admins'
   | 'view_audit_logs'
   | 'manage_platform_settings'
-  | 'view_provider_status';
+  | 'view_provider_status'
+  | 'view_support'
+  | 'manage_support';
 
 export const ADMIN_ROLES: readonly AdminRole[] = [
   'super_admin',
@@ -53,10 +57,14 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly AdminPermission[]> = {
     'approve_performance',
     'view_commissions',
     'manage_commissions',
+    'view_referrals',
+    'manage_referrals',
     'manage_admins',
     'view_audit_logs',
     'manage_platform_settings',
     'view_provider_status',
+    'view_support',
+    'manage_support',
   ],
   finance_admin: [
     'view_overview',
@@ -67,6 +75,8 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly AdminPermission[]> = {
     'manage_withdrawals',
     'view_commissions',
     'manage_commissions',
+    'view_referrals',
+    'manage_referrals',
   ],
   investment_manager: [
     'view_overview',
@@ -79,12 +89,17 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly AdminPermission[]> = {
     'view_investors',
     'manage_investor_status',
     'view_subscriptions',
+    'view_referrals',
+    'view_support',
+    'manage_support',
   ],
   compliance_officer: [
     'view_overview',
     'view_investors',
     'review_kyc',
     'view_finance',
+    'view_referrals',
+    'view_support',
   ],
   developer: [
     'view_overview',
@@ -95,6 +110,10 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly AdminPermission[]> = {
 
 export function isValidAdminRole(value: unknown): value is AdminRole {
   return typeof value === 'string' && (ADMIN_ROLES as readonly string[]).includes(value);
+}
+
+export function hasAdminPermission(role: AdminRole, permission: AdminPermission): boolean {
+  return ROLE_PERMISSIONS[role].includes(permission);
 }
 
 export function assertAdminPermission(

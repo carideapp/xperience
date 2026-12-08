@@ -116,7 +116,9 @@ const settings_1 = require("../src/admin/settings");
     });
     (0, node_test_1.it)('returns only boolean flags and non-secret sender metadata for providers', () => {
         const status = (0, settings_1.buildNonSecretProviderStatus)({
-            flwSecret: 'FLWSECK-live-prod-secret-value',
+            flwClientId: 'cb9033c3-7cfd-4cad-97e3-47e908750ab2',
+            flwClientSecret: 'live-prod-client-secret-value',
+            flwEncryptionKey: 'live-prod-encryption-key-value',
             flwHash: 'live-webhook-hash',
             resendKey: 're_live_secret_key',
             resendFrom: 'noreply@xperiencefx.com',
@@ -132,12 +134,15 @@ const settings_1 = require("../src/admin/settings");
             termiiSenderId: 'N-Alert',
         });
         const serialized = JSON.stringify(status);
-        assert.equal(serialized.includes('FLWSECK-live'), false);
+        assert.equal(serialized.includes('live-prod-client-secret-value'), false);
+        assert.equal(serialized.includes('live-prod-encryption-key-value'), false);
         assert.equal(serialized.includes('live-webhook-hash'), false);
         assert.equal(serialized.includes('re_live_secret_key'), false);
-        // Rejects Flutterwave test keys
+        // Rejects Flutterwave sandbox/test keys
         const testFlw = (0, settings_1.buildNonSecretProviderStatus)({
-            flwSecret: 'FLWSECK_TEST-sandbox',
+            flwClientId: 'sandbox-client-id',
+            flwClientSecret: 'FLWSECK_TEST-sandbox',
+            flwEncryptionKey: 'enc',
             flwHash: 'hash',
             resendKey: null,
             resendFrom: null,

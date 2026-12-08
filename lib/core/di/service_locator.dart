@@ -9,6 +9,7 @@ import '../../ui/features/notifications_profile/notifications_profile.dart';
 import '../../ui/features/onboarding_auth/onboarding_auth.dart';
 import '../../ui/features/packages_subscriptions/packages_subscriptions.dart';
 import '../../ui/features/performance_analytics/performance_analytics.dart';
+import '../../ui/features/referrals/referrals.dart';
 import '../../ui/features/security_account/security_account.dart';
 import '../../ui/features/wallet_payments/wallet_payments.dart';
 import '../../ui/features/withdrawals/withdrawals.dart';
@@ -28,6 +29,8 @@ class AppDependencies {
     notificationsActivityRepository =
         FirebaseNotificationsActivityRepository(firebase);
     securityKycRepository = FirebaseSecurityKycRepository(firebase);
+    referralRepository = FirebaseReferralRepository(firebase);
+    supportRepository = FirebaseSupportRepository(firebase);
   }
 
   final FirebaseService firebase;
@@ -41,6 +44,8 @@ class AppDependencies {
   late final WithdrawalRepository withdrawalRepository;
   late final NotificationsActivityRepository notificationsActivityRepository;
   late final SecurityKycRepository securityKycRepository;
+  late final ReferralRepository referralRepository;
+  late final SupportRepository supportRepository;
 
   List<SingleChildWidget> get providers => [
         Provider<AuthRepository>.value(value: authRepository),
@@ -56,10 +61,13 @@ class AppDependencies {
           value: notificationsActivityRepository,
         ),
         Provider<SecurityKycRepository>.value(value: securityKycRepository),
+        Provider<ReferralRepository>.value(value: referralRepository),
+        Provider<SupportRepository>.value(value: supportRepository),
         ChangeNotifierProvider<OnboardingAuthViewModel>(
           create: (_) => OnboardingAuthViewModel(
             authRepository: authRepository,
             userRepository: userRepository,
+            referralRepository: referralRepository,
           ),
         ),
         ChangeNotifierProvider<AuthSecuritySetupViewModel>(
@@ -80,6 +88,7 @@ class AppDependencies {
         ChangeNotifierProvider<PackagesSubscriptionsViewModel>(
           create: (_) => PackagesSubscriptionsViewModel(
             repository: packageSubscriptionRepository,
+            walletRepository: walletRepository,
           ),
         ),
         ChangeNotifierProvider<WalletViewModel>(
@@ -118,6 +127,8 @@ class AppDependencies {
             authRepository: authRepository,
             investmentRepository: investmentRepository,
             withdrawalRepository: withdrawalRepository,
+            supportRepository: supportRepository,
+            packageSubscriptionRepository: packageSubscriptionRepository,
           ),
         ),
         ChangeNotifierProvider<SecurityAccountViewModel>(
@@ -125,6 +136,12 @@ class AppDependencies {
             securityKycRepository: securityKycRepository,
             authRepository: authRepository,
             userRepository: userRepository,
+          ),
+        ),
+        ChangeNotifierProvider<ReferralViewModel>(
+          create: (_) => ReferralViewModel(
+            referralRepository: referralRepository,
+            withdrawalRepository: withdrawalRepository,
           ),
         ),
       ];

@@ -6,7 +6,6 @@ import '../../../core/theme/theme.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../domain/models/models.dart';
-import 'withdrawal_formatters.dart';
 import 'withdrawals_view_model.dart';
 
 /// Bank accounts list matching `Bank accounts.png`.
@@ -47,17 +46,21 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
               ));
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: Padding(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Payout accounts', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Manage your verified bank accounts.',
-              style: typography.bodyMuted,
+            _BankHeaderHeroCard(
+              title: 'Payout accounts',
+              subtitle: 'Manage your verified bank accounts.',
+              badgeLabel: widget.filterCurrency != null
+                  ? '${accounts.length} ${widget.filterCurrency!.code}'
+                  : '${accounts.length} ${accounts.length == 1 ? 'account' : 'accounts'}',
+              actionLabel: 'Add account',
+              onActionTap: () => _openAddBank(context, vm),
             ),
             const SizedBox(height: AppSpacing.lg),
             Expanded(
@@ -69,46 +72,82 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                       onRetry: vm.retryOverview,
                     )
                   : accounts.isEmpty
-                  ? XfxStateView(
-                      kind: XfxStateKind.empty,
-                      title: 'No payout accounts yet',
-                      message:
-                          'Add a verified bank account held in your legal name.',
-                      actionLabel: 'Add bank account',
-                      onAction: () => _openAddBank(context, vm),
+                  ? XfxCard(
+                      elevated: true,
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: XfxStateView(
+                        kind: XfxStateKind.empty,
+                        compact: true,
+                        title: 'No payout accounts yet',
+                        message:
+                            'Add a verified bank account held in your legal name.',
+                        actionLabel: 'Add bank account',
+                        onAction: () => _openAddBank(context, vm),
+                      ),
                     )
                   : ListView(
                       children: [
                         if (defaultOrSelected != null) ...[
                           XfxCard(
+                            elevated: true,
+                            padding: const EdgeInsets.all(AppSpacing.lg),
                             onTap: widget.selectionMode
                                 ? () => Navigator.of(
-                                    context,
-                                  ).pop(defaultOrSelected)
+                                      context,
+                                    ).pop(defaultOrSelected)
                                 : null,
-                            child: Column(
+                            child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        '${defaultOrSelected.bankName} · ${defaultOrSelected.maskedNumber}',
-                                        style: typography.cardTitle,
-                                      ),
+                                Container(
+                                  width: AppSpacing.iconBadgeSize,
+                                  height: AppSpacing.iconBadgeSize,
+                                  decoration: BoxDecoration(
+                                    color: colors.accentTintSurface,
+                                    borderRadius: BorderRadius.circular(
+                                      AppSpacing.radiusMd,
                                     ),
-                                    if (defaultOrSelected.isDefault)
-                                      const XfxStatusBadge(
-                                        label: 'Default',
-                                        tone: XfxBadgeTone.primary,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Icon(
+                                    Icons.account_balance_outlined,
+                                    size: AppSpacing.iconSm,
+                                    color: colors.primary,
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.md),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              '${defaultOrSelected.bankName} · ${defaultOrSelected.maskedNumber}',
+                                              style: typography.cardTitle,
+                                            ),
+                                          ),
+                                          if (defaultOrSelected.isDefault)
+                                            const XfxStatusBadge(
+                                              label: 'Default',
+                                              tone: XfxBadgeTone.primary,
+                                            ),
+                                        ],
                                       ),
-                                  ],
+                                      const SizedBox(height: AppSpacing.xs),
+                                      Text(
+                                        '${defaultOrSelected.accountName} · ${defaultOrSelected.isVerified ? 'Verified' : 'Pending verification'}',
+                                        style: typography.bodyMuted,
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                                const SizedBox(height: AppSpacing.xs),
-                                Text(
-                                  '${defaultOrSelected.accountName} · ${defaultOrSelected.isVerified ? 'Verified' : 'Pending verification'}',
-                                  style: typography.bodyMuted,
-                                ),
+                                if (widget.selectionMode) ...[
+                                  const SizedBox(width: AppSpacing.sm),
+                                  const _BankArrowChip(),
+                                ],
                               ],
                             ),
                           ),
@@ -117,27 +156,111 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                         ...accounts
                             .where((a) => a.id != defaultOrSelected?.id)
                             .map(
-                              (account) => XfxNavRow(
-                                title:
-                                    '${account.bankName} · ${account.maskedNumber}',
-                                subtitle:
-                                    '${account.accountName} · ${account.currency.code} · ${account.isVerified ? 'Verified' : 'Unverified'}',
-                                onTap: () {
-                                  if (widget.selectionMode) {
-                                    Navigator.of(context).pop(account);
-                                  } else {
-                                    setState(() => _selected = account);
-                                  }
-                                },
+                              (account) => Padding(
+                                padding: const EdgeInsets.only(
+                                  bottom: AppSpacing.md,
+                                ),
+                                child: XfxCard(
+                                  elevated: true,
+                                  padding: const EdgeInsets.all(AppSpacing.lg),
+                                  onTap: () {
+                                    if (widget.selectionMode) {
+                                      Navigator.of(context).pop(account);
+                                    } else {
+                                      setState(() => _selected = account);
+                                    }
+                                  },
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: AppSpacing.iconBadgeSize,
+                                        height: AppSpacing.iconBadgeSize,
+                                        decoration: BoxDecoration(
+                                          color: colors.infoSurface,
+                                          borderRadius: BorderRadius.circular(
+                                            AppSpacing.radiusMd,
+                                          ),
+                                        ),
+                                        alignment: Alignment.center,
+                                        child: Icon(
+                                          Icons.account_balance_outlined,
+                                          size: AppSpacing.iconSm,
+                                          color: colors.primary,
+                                        ),
+                                      ),
+                                      const SizedBox(width: AppSpacing.md),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              '${account.bankName} · ${account.maskedNumber}',
+                                              style: typography.cardTitle,
+                                            ),
+                                            const SizedBox(
+                                              height: AppSpacing.xxs,
+                                            ),
+                                            Text(
+                                              '${account.accountName} · ${account.currency.code} · ${account.isVerified ? 'Verified' : 'Unverified'}',
+                                              style: typography.caption,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: AppSpacing.sm),
+                                      const _BankArrowChip(),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                         if (!widget.selectionMode && defaultOrSelected != null)
-                          XfxNavRow(
-                            title: 'Manage selected account',
-                            subtitle: 'Edit, set default or remove securely',
-                            showDivider: false,
+                          XfxCard(
+                            elevated: true,
+                            padding: const EdgeInsets.all(AppSpacing.lg),
                             onTap: () =>
                                 _openManageBank(context, vm, defaultOrSelected),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: AppSpacing.iconBadgeSize,
+                                  height: AppSpacing.iconBadgeSize,
+                                  decoration: BoxDecoration(
+                                    color: colors.accentTintSurface,
+                                    borderRadius: BorderRadius.circular(
+                                      AppSpacing.radiusMd,
+                                    ),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Icon(
+                                    Icons.tune_rounded,
+                                    size: AppSpacing.iconSm,
+                                    color: colors.primary,
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.md),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Manage selected account',
+                                        style: typography.cardTitle,
+                                      ),
+                                      const SizedBox(height: AppSpacing.xxs),
+                                      Text(
+                                        'Edit, set default or remove securely',
+                                        style: typography.caption,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                const _BankArrowChip(),
+                              ],
+                            ),
                           ),
                         if (widget.selectionMode &&
                             defaultOrSelected != null) ...[
@@ -207,12 +330,14 @@ class AddBankAccountScreen extends StatefulWidget {
 
 class _AddBankAccountScreenState extends State<AddBankAccountScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _bankController = TextEditingController();
   final _accountNumberController = TextEditingController();
-  BankDirectoryItem? _selectedBank;
+  BankDirectoryEntry? _selectedBank;
   late AppCurrency _currency = widget.initialCurrency;
 
   @override
   void dispose() {
+    _bankController.dispose();
     _accountNumberController.dispose();
     super.dispose();
   }
@@ -224,6 +349,7 @@ class _AddBankAccountScreenState extends State<AddBankAccountScreen> {
     final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: Form(
         key: _formKey,
@@ -237,48 +363,84 @@ class _AddBankAccountScreenState extends State<AddBankAccountScreen> {
               style: typography.bodyMuted,
             ),
             const SizedBox(height: AppSpacing.lg),
-            XfxSegmentedTabs<AppCurrency>(
-              items: AppCurrency.values,
-              selected: _currency,
-              labelBuilder: (c) => c.code,
-              onChanged: (c) {
-                setState(() {
-                  _currency = c;
-                  _selectedBank = null;
-                });
-              },
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            XfxTextField(
-              label: 'Bank',
-              readOnly: true,
-              controller: TextEditingController(
-                text: _selectedBank?.name ?? '',
+            XfxCard(
+              elevated: true,
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: AppSpacing.iconBadgeSize,
+                        height: AppSpacing.iconBadgeSize,
+                        decoration: BoxDecoration(
+                          color: colors.accentTintSurface,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusMd),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.add_business_outlined,
+                          size: AppSpacing.iconSm,
+                          color: colors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          'Account details',
+                          style: typography.cardTitle,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  XfxSegmentedTabs<AppCurrency>(
+                    items: AppCurrency.values,
+                    selected: _currency,
+                    labelBuilder: (c) => c.code,
+                    onChanged: (c) {
+                      setState(() {
+                        _currency = c;
+                        _selectedBank = null;
+                        _bankController.clear();
+                      });
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  XfxTextField(
+                    label: 'Bank',
+                    readOnly: true,
+                    controller: _bankController,
+                    hint: 'Select bank',
+                    suffix: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: colors.textSecondary,
+                    ),
+                    onTap: () => _openBankSelector(context),
+                    validator: (_) =>
+                        _selectedBank == null ? 'Select a bank.' : null,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  XfxTextField(
+                    label: 'Account number',
+                    controller: _accountNumberController,
+                    hint: '0123456789',
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(10),
+                    ],
+                    validator: (v) {
+                      if (v == null || v.trim().length < 10) {
+                        return 'Enter a valid 10-digit account number.';
+                      }
+                      return null;
+                    },
+                  ),
+                ],
               ),
-              hint: 'Select bank',
-              suffix: Icon(
-                Icons.keyboard_arrow_down_rounded,
-                color: colors.textSecondary,
-              ),
-              onTap: () => _openBankSelector(context),
-              validator: (_) => _selectedBank == null ? 'Select a bank.' : null,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            XfxTextField(
-              label: 'Account number',
-              controller: _accountNumberController,
-              hint: '0123456789',
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(10),
-              ],
-              validator: (v) {
-                if (v == null || v.trim().length < 10) {
-                  return 'Enter a valid 10-digit account number.';
-                }
-                return null;
-              },
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
@@ -292,7 +454,7 @@ class _AddBankAccountScreenState extends State<AddBankAccountScreen> {
                 variant: XfxBannerVariant.error,
               ),
             ],
-            const SizedBox(height: AppSpacing.xxl),
+            const SizedBox(height: AppSpacing.xl),
             XfxButton(
               label: 'Verify account',
               isLoading: vm.isVerifyingBankName,
@@ -305,17 +467,24 @@ class _AddBankAccountScreenState extends State<AddBankAccountScreen> {
   }
 
   Future<void> _openBankSelector(BuildContext context) async {
-    final chosen = await showXfxBottomSheet<BankDirectoryItem>(
+    final vm = context.read<WithdrawalsViewModel>();
+    final chosen = await showXfxBottomSheet<BankDirectoryEntry>(
       context: context,
       title: 'Select bank',
       subtitle: 'Search enabled payout institutions.',
-      child: _BankSelectionSheetContent(
-        currency: _currency,
-        initialSelection: _selectedBank,
+      child: ChangeNotifierProvider.value(
+        value: vm,
+        child: _BankSelectionSheetContent(
+          currency: _currency,
+          initialSelection: _selectedBank,
+        ),
       ),
     );
     if (chosen != null && mounted) {
-      setState(() => _selectedBank = chosen);
+      setState(() {
+        _selectedBank = chosen;
+        _bankController.text = chosen.name;
+      });
     }
   }
 
@@ -357,7 +526,7 @@ class _BankSelectionSheetContent extends StatefulWidget {
   });
 
   final AppCurrency currency;
-  final BankDirectoryItem? initialSelection;
+  final BankDirectoryEntry? initialSelection;
 
   @override
   State<_BankSelectionSheetContent> createState() =>
@@ -367,7 +536,17 @@ class _BankSelectionSheetContent extends StatefulWidget {
 class _BankSelectionSheetContentState
     extends State<_BankSelectionSheetContent> {
   final _searchController = TextEditingController();
-  late BankDirectoryItem? _highlighted = widget.initialSelection;
+  late BankDirectoryEntry? _highlighted = widget.initialSelection;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<WithdrawalsViewModel>().loadBankDirectory(widget.currency);
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -377,12 +556,13 @@ class _BankSelectionSheetContentState
 
   @override
   Widget build(BuildContext context) {
+    final vm = context.watch<WithdrawalsViewModel>();
     final typography = context.typography;
     final colors = context.colors;
     final query = _searchController.text.trim().toLowerCase();
 
-    final banks = kDefaultPayoutBanks.where((b) {
-      if (b.currency != widget.currency) return false;
+    final allBanks = vm.bankDirectoryFor(widget.currency);
+    final banks = allBanks.where((b) {
       if (query.isEmpty) return true;
       return b.name.toLowerCase().contains(query);
     }).toList();
@@ -397,7 +577,40 @@ class _BankSelectionSheetContentState
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: AppSpacing.md),
-        if (banks.isEmpty)
+        if (vm.isLoadingBankDirectory && allBanks.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+            child: XfxStateView(
+              kind: XfxStateKind.loading,
+              title: 'Loading banks',
+              message: 'Fetching supported payout institutions...',
+              compact: true,
+            ),
+          )
+        else if (vm.bankDirectoryError != null && allBanks.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+            child: XfxStateView.fromException(
+              vm.bankDirectoryError!,
+              compact: true,
+              onRetry: () => vm.loadBankDirectory(
+                widget.currency,
+                forceRefresh: true,
+              ),
+            ),
+          )
+        else if (allBanks.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+            child: XfxStateView(
+              kind: XfxStateKind.unavailable,
+              title: 'No supported banks',
+              message:
+                  'No payout institutions are currently available for ${widget.currency.code}.',
+              compact: true,
+            ),
+          )
+        else if (banks.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
             child: XfxStateView(
@@ -460,7 +673,7 @@ class AccountVerificationScreen extends StatefulWidget {
     required this.verifiedAccountName,
   });
 
-  final BankDirectoryItem bank;
+  final BankDirectoryEntry bank;
   final String accountNumber;
   final String verifiedAccountName;
 
@@ -484,47 +697,49 @@ class _AccountVerificationScreenState extends State<AccountVerificationScreen> {
     final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: ListView(
         padding: AppSpacing.screenPadding,
         children: [
-          Text('Account verified', style: typography.pageTitle),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Confirm that these details belong to you.',
-            style: typography.bodyMuted,
+          _BankHeroSummaryCard(
+            icon: Icons.verified_user_outlined,
+            title: 'Account verified',
+            primaryText: widget.verifiedAccountName,
+            badgeLabel: 'Verified',
+            footnote: 'Name returned by bank verification',
           ),
           const SizedBox(height: AppSpacing.lg),
           XfxCard(
+            elevated: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(widget.verifiedAccountName, style: typography.cardTitle),
-                const SizedBox(height: AppSpacing.xs),
                 Text(
-                  'Name returned by bank verification',
+                  'Confirm that these details belong to you.',
                   style: typography.bodyMuted,
                 ),
+                const SizedBox(height: AppSpacing.md),
+                XfxKeyValueRow(label: 'Bank', value: widget.bank.name),
+                XfxKeyValueRow(
+                  label: 'Account number',
+                  value: _maskedNumber,
+                  showDivider: false,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                CheckboxListTile(
+                  value: _setAsDefault,
+                  onChanged: (v) => setState(() => _setAsDefault = v ?? true),
+                  activeColor: colors.primary,
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: Text(
+                    'Set as my default payout account',
+                    style: typography.body,
+                  ),
+                ),
               ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          XfxKeyValueRow(label: 'Bank', value: widget.bank.name),
-          XfxKeyValueRow(
-            label: 'Account number',
-            value: _maskedNumber,
-            showDivider: false,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          CheckboxListTile(
-            value: _setAsDefault,
-            onChanged: (v) => setState(() => _setAsDefault = v ?? true),
-            activeColor: colors.primary,
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            title: Text(
-              'Set as my default payout account',
-              style: typography.body,
             ),
           ),
           if (vm.actionError != null) ...[
@@ -573,50 +788,63 @@ class BankSavedScreen extends StatelessWidget {
     final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: Padding(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Bank account saved', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Your verified destination is ready.',
-              style: typography.bodyMuted,
+            _BankHeroSummaryCard(
+              icon: Icons.check_circle_outline_rounded,
+              title: 'Bank account saved',
+              primaryText: '${account.bankName} · ${account.maskedNumber}',
+              badgeLabel: account.isDefault ? 'Default' : 'Verified',
+              footnote: 'Your verified destination is ready.',
             ),
             const SizedBox(height: AppSpacing.lg),
             XfxCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              elevated: true,
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.check_rounded,
-                        size: AppSpacing.iconSm,
-                        color: colors.success,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
+                  Container(
+                    width: AppSpacing.iconBadgeSize,
+                    height: AppSpacing.iconBadgeSize,
+                    decoration: BoxDecoration(
+                      color: colors.successSurface,
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.check_rounded,
+                      size: AppSpacing.iconSm,
+                      color: colors.success,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
                           '${account.bankName} · ${account.maskedNumber}',
                           style: typography.cardTitle,
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    account.isDefault
-                        ? '${account.accountName} · Default payout account'
-                        : account.accountName,
-                    style: typography.bodyMuted,
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          account.isDefault
+                              ? '${account.accountName} · Default payout account'
+                              : account.accountName,
+                          style: typography.bodyMuted,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: AppSpacing.xxl),
+            const SizedBox(height: AppSpacing.xl),
             XfxButton(
               label: 'Back to payout accounts',
               onPressed: () {
@@ -641,48 +869,157 @@ class ManageBankAccountScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<WithdrawalsViewModel>();
+    final colors = context.colors;
     final typography = context.typography;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: ListView(
         padding: AppSpacing.screenPadding,
         children: [
-          Text('Manage payout account', style: typography.pageTitle),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            '${account.bankName} · ${account.maskedNumber}',
-            style: typography.bodyMuted,
+          _BankHeroSummaryCard(
+            icon: Icons.account_balance_outlined,
+            title: 'Manage payout account',
+            primaryText: '${account.bankName} · ${account.maskedNumber}',
+            badgeLabel: account.isDefault
+                ? 'Default'
+                : (account.isVerified ? 'Verified' : 'Pending'),
+            footnote: '${account.accountName} · ${account.currency.code}',
           ),
           const SizedBox(height: AppSpacing.lg),
-          XfxKeyValueRow(label: 'Account name', value: account.accountName),
-          XfxKeyValueRow(
-            label: 'Verification',
-            value: account.isVerified ? 'Verified' : 'Pending',
+          XfxCard(
+            elevated: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Account details', style: typography.cardTitle),
+                const SizedBox(height: AppSpacing.md),
+                XfxKeyValueRow(label: 'Account name', value: account.accountName),
+                XfxKeyValueRow(
+                  label: 'Verification',
+                  value: account.isVerified ? 'Verified' : 'Pending',
+                  showDivider: false,
+                ),
+              ],
+            ),
           ),
-          XfxNavRow(
-            title: 'Set as default',
-            subtitle: account.isDefault
-                ? 'Currently your default account'
-                : 'Tap to make this your default payout account',
-            onTap: account.isDefault || vm.isManagingBank
-                ? null
-                : () async {
-                    final ok = await vm.setDefaultBankAccount(account.id);
-                    if (ok && context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Default payout account updated.'),
+          const SizedBox(height: AppSpacing.md),
+          XfxCard(
+            elevated: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              children: [
+                InkWell(
+                  onTap: account.isDefault || vm.isManagingBank
+                      ? null
+                      : () async {
+                          final ok = await vm.setDefaultBankAccount(account.id);
+                          if (ok && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Default payout account updated.',
+                                ),
+                              ),
+                            );
+                            Navigator.of(context).pop();
+                          }
+                        },
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: AppSpacing.iconBadgeSize,
+                          height: AppSpacing.iconBadgeSize,
+                          decoration: BoxDecoration(
+                            color: colors.accentTintSurface,
+                            borderRadius:
+                                BorderRadius.circular(AppSpacing.radiusMd),
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            Icons.star_outline_rounded,
+                            size: AppSpacing.iconSm,
+                            color: colors.primary,
+                          ),
                         ),
-                      );
-                      Navigator.of(context).pop();
-                    }
-                  },
-          ),
-          const XfxNavRow(
-            title: 'Remove account',
-            subtitle: 'Additional authentication required',
-            showDivider: false,
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Set as default',
+                                style: typography.cardTitle,
+                              ),
+                              const SizedBox(height: AppSpacing.xxs),
+                              Text(
+                                account.isDefault
+                                    ? 'Currently your default account'
+                                    : 'Tap to make this your default payout account',
+                                style: typography.caption,
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (!account.isDefault) ...[
+                          const SizedBox(width: AppSpacing.sm),
+                          const _BankArrowChip(),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                Divider(
+                  height: AppSpacing.lg,
+                  thickness: AppSpacing.borderHairline,
+                  color: colors.border,
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: AppSpacing.iconBadgeSize,
+                        height: AppSpacing.iconBadgeSize,
+                        decoration: BoxDecoration(
+                          color: colors.errorSurface,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusMd),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.delete_outline_rounded,
+                          size: AppSpacing.iconSm,
+                          color: colors.error,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Remove account',
+                              style: typography.cardTitle,
+                            ),
+                            const SizedBox(height: AppSpacing.xxs),
+                            Text(
+                              'Additional authentication required',
+                              style: typography.caption,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
           if (vm.actionError != null) ...[
             const SizedBox(height: AppSpacing.md),
@@ -744,9 +1081,11 @@ class _RemoveBankAuthenticationScreenState
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<WithdrawalsViewModel>();
+    final colors = context.colors;
     final typography = context.typography;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: Form(
         key: _formKey,
@@ -761,29 +1100,57 @@ class _RemoveBankAuthenticationScreenState
             ),
             const SizedBox(height: AppSpacing.lg),
             XfxCard(
-              child: Column(
+              elevated: true,
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '${widget.account.bankName} · ${widget.account.maskedNumber}',
-                    style: typography.cardTitle,
+                  Container(
+                    width: AppSpacing.iconBadgeSize,
+                    height: AppSpacing.iconBadgeSize,
+                    decoration: BoxDecoration(
+                      color: colors.errorSurface,
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.warning_amber_rounded,
+                      size: AppSpacing.iconSm,
+                      color: colors.error,
+                    ),
                   ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Existing withdrawal requests are not redirected.',
-                    style: typography.bodyMuted,
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${widget.account.bankName} · ${widget.account.maskedNumber}',
+                          style: typography.cardTitle,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Existing withdrawal requests are not redirected.',
+                          style: typography.bodyMuted,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            XfxPinInput(
-              controller: _pinController,
-              length: 6,
-              obscureText: true,
-              label: 'Transaction PIN',
-              validator: (v) =>
-                  AppValidators.pin(v, length: v?.length == 6 ? 6 : 4),
+            XfxCard(
+              elevated: true,
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: XfxPinInput(
+                controller: _pinController,
+                length: 6,
+                obscureText: true,
+                label: 'Transaction PIN',
+                validator: (v) =>
+                    AppValidators.pin(v, length: v?.length == 6 ? 6 : 4),
+              ),
             ),
             if (vm.actionError != null) ...[
               const SizedBox(height: AppSpacing.md),
@@ -818,6 +1185,403 @@ class _RemoveBankAuthenticationScreenState
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _BankHeaderHeroCard extends StatelessWidget {
+  const _BankHeaderHeroCard({
+    required this.title,
+    required this.subtitle,
+    required this.badgeLabel,
+    required this.actionLabel,
+    required this.onActionTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final String badgeLabel;
+  final String actionLabel;
+  final VoidCallback onActionTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final typography = context.typography;
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            colors.heroGradientStart,
+            colors.heroGradientEnd,
+          ],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.cardShadow,
+            blurRadius: AppSpacing.cardShadowBlur,
+            offset: const Offset(0, AppSpacing.cardShadowOffsetY),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -AppSpacing.xxxl,
+              top: -AppSpacing.xxxl,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSpacing.huge * 2.8,
+                  height: AppSpacing.huge * 2.8,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.heroSurface,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: -AppSpacing.huge,
+              bottom: -AppSpacing.huge,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSpacing.huge * 2.0,
+                  height: AppSpacing.huge * 2.0,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.heroSurface,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: AppSpacing.iconBadgeSize,
+                        height: AppSpacing.iconBadgeSize,
+                        decoration: BoxDecoration(
+                          color: colors.heroSurface,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusMd),
+                          border: Border.all(
+                            color: colors.heroBorder,
+                            width: AppSpacing.borderHairline,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.account_balance_outlined,
+                          size: AppSpacing.iconSm,
+                          color: colors.onPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: typography.appBarTitle.copyWith(
+                                color: colors.onPrimary,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: AppSpacing.xxs),
+                            Text(
+                              subtitle,
+                              style: typography.caption.copyWith(
+                                color: colors.heroTextMuted,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.heroSurface,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusPill),
+                          border: Border.all(
+                            color: colors.heroBorder,
+                            width: AppSpacing.borderHairline,
+                          ),
+                        ),
+                        child: Text(
+                          badgeLabel,
+                          style: typography.captionStrong.copyWith(
+                            color: colors.onPrimary,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      Material(
+                        color: colors.transparent,
+                        borderRadius:
+                            BorderRadius.circular(AppSpacing.radiusPill),
+                        child: InkWell(
+                          onTap: onActionTap,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusPill),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: AppSpacing.xs,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.heroAccent,
+                              borderRadius: BorderRadius.circular(
+                                AppSpacing.radiusPill,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.add_rounded,
+                                  size: AppSpacing.iconXs,
+                                  color: colors.onHeroAccent,
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                                Text(
+                                  actionLabel,
+                                  style: typography.captionStrong.copyWith(
+                                    color: colors.onHeroAccent,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BankHeroSummaryCard extends StatelessWidget {
+  const _BankHeroSummaryCard({
+    required this.icon,
+    required this.title,
+    required this.primaryText,
+    required this.badgeLabel,
+    required this.footnote,
+  });
+
+  final IconData icon;
+  final String title;
+  final String primaryText;
+  final String badgeLabel;
+  final String footnote;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final typography = context.typography;
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            colors.heroGradientStart,
+            colors.heroGradientEnd,
+          ],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.cardShadow,
+            blurRadius: AppSpacing.cardShadowBlur,
+            offset: const Offset(0, AppSpacing.cardShadowOffsetY),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -AppSpacing.xxxl,
+              top: -AppSpacing.xxxl,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSpacing.huge * 2.8,
+                  height: AppSpacing.huge * 2.8,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.heroSurface,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: -AppSpacing.huge,
+              bottom: -AppSpacing.huge,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSpacing.huge * 2.0,
+                  height: AppSpacing.huge * 2.0,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.heroSurface,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: AppSpacing.iconBadgeSize,
+                        height: AppSpacing.iconBadgeSize,
+                        decoration: BoxDecoration(
+                          color: colors.heroSurface,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusMd),
+                          border: Border.all(
+                            color: colors.heroBorder,
+                            width: AppSpacing.borderHairline,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          icon,
+                          size: AppSpacing.iconSm,
+                          color: colors.onPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: typography.cardTitle.copyWith(
+                            color: colors.onPrimary,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.heroAccent,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusPill),
+                        ),
+                        child: Text(
+                          badgeLabel,
+                          style: typography.captionStrong.copyWith(
+                            color: colors.onHeroAccent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      primaryText,
+                      style: typography.appBarTitle.copyWith(
+                        color: colors.onPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.heroSurface,
+                      borderRadius:
+                          BorderRadius.circular(AppSpacing.radiusPill),
+                    ),
+                    child: Text(
+                      footnote,
+                      style: typography.caption.copyWith(
+                        color: colors.heroTextMuted,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BankArrowChip extends StatelessWidget {
+  const _BankArrowChip();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return Container(
+      width: AppSpacing.avatarSm,
+      height: AppSpacing.avatarSm,
+      decoration: BoxDecoration(
+        color: colors.surface,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: colors.border,
+          width: AppSpacing.borderHairline,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.north_east_rounded,
+        size: AppSpacing.iconXs,
+        color: colors.textPrimary,
       ),
     );
   }

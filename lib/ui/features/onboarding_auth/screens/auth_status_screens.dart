@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/widgets.dart';
+import '../widgets/auth_shared_widgets.dart';
 
 /// Session expired screen matching `Session expired.png`.
 class SessionExpiredScreen extends StatelessWidget {
@@ -16,9 +17,10 @@ class SessionExpiredScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
+    final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: XfxAppBar(
         showBrandTitle: true,
         showBack: onBack != null,
@@ -29,25 +31,18 @@ class SessionExpiredScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Sign in to continue', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Your session ended to keep your account protected.',
-              style: typography.bodyMuted,
+            const AuthHeroHeader(
+              icon: Icons.schedule_rounded,
+              badgeLabel: 'Session ended',
+              title: 'Sign in to continue',
+              subtitle: 'Your session ended to keep your account protected.',
             ),
-            const SizedBox(height: AppSpacing.xl),
-            XfxCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Your records are safe', style: typography.cardTitle),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Sign in again to continue. Your funds and financial records are unchanged.',
-                    style: typography.bodyMuted,
-                  ),
-                ],
-              ),
+            const SizedBox(height: AppSpacing.lg),
+            const AuthInfoCard(
+              icon: Icons.verified_user_outlined,
+              title: 'Your records are safe',
+              body:
+                  'Sign in again to continue. Your funds and financial records are unchanged.',
             ),
             const SizedBox(height: AppSpacing.xl),
             XfxButton(
@@ -76,9 +71,10 @@ class AccessRestrictedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
+    final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: XfxAppBar(
         showBrandTitle: true,
         onBack: onBack,
@@ -88,21 +84,20 @@ class AccessRestrictedScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Additional verification needed',
-              style: typography.pageTitle,
+            const AuthHeroHeader(
+              icon: Icons.gpp_maybe_outlined,
+              badgeLabel: 'Security review',
+              title: 'Additional verification needed',
+              subtitle:
+                  'Contact support if access to your account requires review. This does not remove your financial records or existing funds.',
             ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Contact support if access to your account requires review. This does not remove your financial records or existing funds.',
-              style: typography.bodyMuted,
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            XfxCard(
-              child: Text(
-                'Use a trusted authentication method and never share one-time codes.',
-                style: typography.bodyMuted,
-              ),
+            const SizedBox(height: AppSpacing.lg),
+            AuthInfoCard(
+              icon: Icons.shield_outlined,
+              badgeBackground: colors.warningSurface,
+              badgeIconColor: colors.warning,
+              body:
+                  'Use a trusted authentication method and never share one-time codes.',
             ),
             const SizedBox(height: AppSpacing.xl),
             XfxButton(
@@ -139,6 +134,7 @@ class AuthLoadingScreen extends StatelessWidget {
     final typography = context.typography;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: XfxAppBar(
         showBrandTitle: true,
         showBack: onBack != null,
@@ -149,20 +145,59 @@ class AuthLoadingScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Securing your session', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.sm),
-            Text('Please keep this screen open.', style: typography.bodyMuted),
-            const SizedBox(height: AppSpacing.xl),
+            AuthHeroHeader(
+              leading: Container(
+                width: AppSpacing.avatarMd,
+                height: AppSpacing.avatarMd,
+                decoration: BoxDecoration(
+                  color: colors.heroSurface,
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  border: Border.all(
+                    color: colors.heroBorder,
+                    width: AppSpacing.borderHairline,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: SizedBox(
+                  width: AppSpacing.iconMd,
+                  height: AppSpacing.iconMd,
+                  child: CircularProgressIndicator(
+                    strokeWidth: AppSpacing.spinnerStrokeWidthCompact,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      colors.heroAccent,
+                    ),
+                  ),
+                ),
+              ),
+              badgeLabel: 'Authenticating',
+              emphasizedBadge: true,
+              title: 'Securing your session',
+              subtitle: 'Please keep this screen open.',
+            ),
+            const SizedBox(height: AppSpacing.lg),
             XfxCard(
+              elevated: true,
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(
-                    width: AppSpacing.iconMd,
-                    height: AppSpacing.iconMd,
-                    child: CircularProgressIndicator(
-                      strokeWidth: AppSpacing.borderFocused,
-                      valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
+                  Container(
+                    width: AppSpacing.iconBadgeSize,
+                    height: AppSpacing.iconBadgeSize,
+                    decoration: BoxDecoration(
+                      color: colors.accentTintSurface,
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                    ),
+                    alignment: Alignment.center,
+                    child: SizedBox(
+                      width: AppSpacing.iconSm,
+                      height: AppSpacing.iconSm,
+                      child: CircularProgressIndicator(
+                        strokeWidth: AppSpacing.spinnerStrokeWidthCompact,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          colors.primary,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.md),
@@ -211,9 +246,10 @@ class AuthServerErrorScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
+    final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: XfxAppBar(
         showBrandTitle: true,
         onBack: onBack,
@@ -223,21 +259,20 @@ class AuthServerErrorScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Sign-in temporarily unavailable',
-              style: typography.pageTitle,
+            const AuthHeroHeader(
+              icon: Icons.cloud_off_rounded,
+              badgeLabel: 'Service unavailable',
+              title: 'Sign-in temporarily unavailable',
+              subtitle:
+                  'We could not reach the authentication service. Your account and existing financial records are unchanged.',
             ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'We could not reach the authentication service. Your account and existing financial records are unchanged.',
-              style: typography.bodyMuted,
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            XfxCard(
-              child: Text(
-                'Use a trusted authentication method and never share one-time codes.',
-                style: typography.bodyMuted,
-              ),
+            const SizedBox(height: AppSpacing.lg),
+            AuthInfoCard(
+              icon: Icons.shield_outlined,
+              badgeBackground: colors.errorSurface,
+              badgeIconColor: colors.error,
+              body:
+                  'Use a trusted authentication method and never share one-time codes.',
             ),
             const SizedBox(height: AppSpacing.xl),
             XfxButton(
@@ -270,9 +305,10 @@ class AuthNetworkErrorScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
+    final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: XfxAppBar(
         showBrandTitle: true,
         onBack: onBack,
@@ -282,25 +318,20 @@ class AuthNetworkErrorScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('You’re offline', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Reconnect to continue securely.',
-              style: typography.bodyMuted,
+            const AuthHeroHeader(
+              icon: Icons.wifi_off_rounded,
+              badgeLabel: 'Connection lost',
+              title: 'You’re offline',
+              subtitle: 'Reconnect to continue securely.',
             ),
-            const SizedBox(height: AppSpacing.xl),
-            XfxCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('No connection', style: typography.cardTitle),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Your account and funds are unchanged. Check your connection and try again.',
-                    style: typography.bodyMuted,
-                  ),
-                ],
-              ),
+            const SizedBox(height: AppSpacing.lg),
+            AuthInfoCard(
+              icon: Icons.signal_wifi_off_rounded,
+              badgeBackground: colors.warningSurface,
+              badgeIconColor: colors.warning,
+              title: 'No connection',
+              body:
+                  'Your account and funds are unchanged. Check your connection and try again.',
             ),
             const SizedBox(height: AppSpacing.xl),
             XfxButton(

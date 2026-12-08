@@ -5,6 +5,8 @@ exports.calculateInvestorImpact = calculateInvestorImpact;
 const https_1 = require("firebase-functions/v2/https");
 const firebase_1 = require("../config/firebase");
 const helpers_1 = require("../utils/helpers");
+const referralLogic_1 = require("../referrals/referralLogic");
+const referralService_1 = require("../referrals/referralService");
 const PERFORMANCE_ROLES = ['super_admin', 'investment_manager'];
 function calculateInvestorImpact(currentEquity, dailyPercentage) {
     return (0, helpers_1.roundMoney)(currentEquity * (dailyPercentage / 100));
@@ -76,13 +78,18 @@ exports.approveDailyPerformance = (0, https_1.onCall)(async (request) => {
         .where('status', '==', 'active')
         .get();
     const nowTs = firebase_1.Timestamp.now();
-    const batch = firebase_1.db.batch();
-    batch.update(recRef, {
-        status: 'approved',
-        approvedBy: uid,
-        approvedAt: nowTs,
+    const ops = [];
+    ops.push({
+        type: 'update',
+        ref: recRef,
+        data: {
+            status: 'approved',
+            approvedBy: uid,
+            approvedAt: nowTs,
+        },
     });
     const affectedUsers = new Set();
+    const approvedItems = [];
     for (const invDoc of activeInvestments.docs) {
         const inv = invDoc.data();
         const userId = String(inv.userId);
@@ -90,26 +97,40 @@ exports.approveDailyPerformance = (0, https_1.onCall)(async (request) => {
         const currentEquity = Number(inv.currentEquity ?? 0);
         const impact = calculateInvestorImpact(currentEquity, dailyPercentage);
         affectedUsers.add(userId);
-        const invPerfRef = firebase_1.db.collection('investor_performance').doc();
-        batch.set(invPerfRef, {
+        approvedItems.push({
             userId,
             investmentId: invDoc.id,
-            investmentReference: inv.reference,
-            performanceRecordId: recordId,
-            packageId,
-            packageName,
-            tradingDate,
-            dailyPercentage,
-            investmentImpactAmount: impact,
+            impact,
             currency,
-            status: 'approved',
-            notes,
-            createdAt: nowTs,
         });
-        batch.update(invDoc.ref, {
-            currentEquity: firebase_1.FieldValue.increment(impact),
-            reportedProfitLoss: firebase_1.FieldValue.increment(impact),
-            updatedAt: nowTs,
+        const invPerfRef = firebase_1.db.collection('investor_performance').doc();
+        ops.push({
+            type: 'set',
+            ref: invPerfRef,
+            data: {
+                userId,
+                investmentId: invDoc.id,
+                investmentReference: inv.reference,
+                performanceRecordId: recordId,
+                packageId,
+                packageName,
+                tradingDate,
+                dailyPercentage,
+                investmentImpactAmount: impact,
+                currency,
+                status: 'approved',
+                notes,
+                createdAt: nowTs,
+            },
+        });
+        ops.push({
+            type: 'update',
+            ref: invDoc.ref,
+            data: {
+                currentEquity: firebase_1.FieldValue.increment(impact),
+                reportedProfitLoss: firebase_1.FieldValue.increment(impact),
+                updatedAt: nowTs,
+            },
         });
         const walletRef = firebase_1.db.collection('wallets').doc(userId);
         const equityField = currency === 'NGN' ? 'currentEquityNgn' : 'currentEquityUsd';
@@ -123,9 +144,22 @@ exports.approveDailyPerformance = (0, https_1.onCall)(async (request) => {
         if (impact > 0) {
             walletUpdate[eligibleField] = firebase_1.FieldValue.increment(impact);
         }
-        batch.set(walletRef, walletUpdate, { merge: true });
+        ops.push({
+            type: 'set',
+            ref: walletRef,
+            data: walletUpdate,
+            options: { merge: true },
+        });
     }
-    await batch.commit();
+    await (0, referralLogic_1.commitInChunks)(firebase_1.db, ops);
+    // Company-funded referral profit-share credit (never deducts from investor profit/wallet).
+    const profitShareSummary = await (0, referralService_1.processProfitShareForPerformance)({
+        performanceRecordId: recordId,
+        packageId,
+        packageName,
+        tradingDate,
+        approvedItems,
+    });
     await Promise.all([
         ...Array.from(affectedUsers).map((userId) => Promise.all([
             (0, helpers_1.writeNotification)({
@@ -150,10 +184,19 @@ exports.approveDailyPerformance = (0, https_1.onCall)(async (request) => {
             action: 'performance_approved',
             targetCollection: 'performance_records',
             targetId: recordId,
-            metadata: { packageId, dailyPercentage, investmentsCount: activeInvestments.size },
+            metadata: {
+                packageId,
+                dailyPercentage,
+                investmentsCount: activeInvestments.size,
+                profitShareProcessed: profitShareSummary.processed,
+            },
         }),
     ]);
-    return { approved: true, investmentsUpdated: activeInvestments.size };
+    return {
+        approved: true,
+        investmentsUpdated: activeInvestments.size,
+        profitShareProcessed: profitShareSummary.processed,
+    };
 });
 exports.reviseDailyPerformance = (0, https_1.onCall)(async (request) => {
     const { uid, role } = (0, helpers_1.requireAdminRole)(request, PERFORMANCE_ROLES);
@@ -184,19 +227,24 @@ exports.reviseDailyPerformance = (0, https_1.onCall)(async (request) => {
         .collection('investor_performance')
         .where('performanceRecordId', '==', recordId)
         .get();
-    const batch = firebase_1.db.batch();
-    batch.set(revisionRef, {
-        tradingDate,
-        packageId,
-        packageName,
-        dailyPercentage: newDailyPercentage,
-        status: 'revised',
-        notes: data.notes?.trim() ?? `Revision of ${recordId}`,
-        submittedBy: uid,
-        approvedBy: uid,
-        revisionOf: recordId,
-        createdAt: nowTs,
+    const ops = [];
+    ops.push({
+        type: 'set',
+        ref: revisionRef,
+        data: {
+            tradingDate,
+            packageId,
+            packageName,
+            dailyPercentage: newDailyPercentage,
+            status: 'revised',
+            notes: data.notes?.trim() ?? `Revision of ${recordId}`,
+            submittedBy: uid,
+            approvedBy: uid,
+            revisionOf: recordId,
+            createdAt: nowTs,
+        },
     });
+    const revisedItems = [];
     for (const impactDoc of priorImpacts.docs) {
         const imp = impactDoc.data();
         const userId = String(imp.userId);
@@ -206,39 +254,67 @@ exports.reviseDailyPerformance = (0, https_1.onCall)(async (request) => {
         const baseEquity = oldPercentage !== 0 ? oldImpact / (oldPercentage / 100) : 0;
         const newImpact = calculateInvestorImpact(baseEquity, newDailyPercentage);
         const deltaImpact = (0, helpers_1.roundMoney)(newImpact - oldImpact);
-        const revImpactRef = firebase_1.db.collection('investor_performance').doc();
-        batch.set(revImpactRef, {
+        revisedItems.push({
             userId,
             investmentId,
-            investmentReference: imp.investmentReference,
-            performanceRecordId: revisionRef.id,
-            revisionOfRecordId: recordId,
-            packageId,
-            packageName,
-            tradingDate,
-            dailyPercentage: newDailyPercentage,
-            investmentImpactAmount: deltaImpact,
+            oldImpact,
+            newImpact,
             currency,
-            status: 'revised',
-            notes: data.notes?.trim() ?? null,
-            createdAt: nowTs,
+        });
+        const revImpactRef = firebase_1.db.collection('investor_performance').doc();
+        ops.push({
+            type: 'set',
+            ref: revImpactRef,
+            data: {
+                userId,
+                investmentId,
+                investmentReference: imp.investmentReference,
+                performanceRecordId: revisionRef.id,
+                revisionOfRecordId: recordId,
+                packageId,
+                packageName,
+                tradingDate,
+                dailyPercentage: newDailyPercentage,
+                investmentImpactAmount: deltaImpact,
+                currency,
+                status: 'revised',
+                notes: data.notes?.trim() ?? null,
+                createdAt: nowTs,
+            },
         });
         if (deltaImpact !== 0) {
-            batch.update(firebase_1.db.collection('investments').doc(investmentId), {
-                currentEquity: firebase_1.FieldValue.increment(deltaImpact),
-                reportedProfitLoss: firebase_1.FieldValue.increment(deltaImpact),
-                updatedAt: nowTs,
+            ops.push({
+                type: 'update',
+                ref: firebase_1.db.collection('investments').doc(investmentId),
+                data: {
+                    currentEquity: firebase_1.FieldValue.increment(deltaImpact),
+                    reportedProfitLoss: firebase_1.FieldValue.increment(deltaImpact),
+                    updatedAt: nowTs,
+                },
             });
             const equityField = currency === 'NGN' ? 'currentEquityNgn' : 'currentEquityUsd';
             const plField = currency === 'NGN' ? 'reportedProfitLossNgn' : 'reportedProfitLossUsd';
-            batch.set(firebase_1.db.collection('wallets').doc(userId), {
-                [equityField]: firebase_1.FieldValue.increment(deltaImpact),
-                [plField]: firebase_1.FieldValue.increment(deltaImpact),
-                updatedAt: nowTs,
-            }, { merge: true });
+            ops.push({
+                type: 'set',
+                ref: firebase_1.db.collection('wallets').doc(userId),
+                data: {
+                    [equityField]: firebase_1.FieldValue.increment(deltaImpact),
+                    [plField]: firebase_1.FieldValue.increment(deltaImpact),
+                    updatedAt: nowTs,
+                },
+                options: { merge: true },
+            });
         }
     }
-    await batch.commit();
+    await (0, referralLogic_1.commitInChunks)(firebase_1.db, ops);
+    await (0, referralService_1.processProfitShareRevision)({
+        originalRecordId: recordId,
+        revisionRecordId: revisionRef.id,
+        packageId,
+        packageName,
+        tradingDate,
+        revisedItems,
+    });
     await (0, helpers_1.writeAuditLog)({
         actorId: uid,
         actorRole: role,

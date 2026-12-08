@@ -111,18 +111,21 @@ export const verifyPhoneOtp = onCall(async (request) => {
   if (data.challengeId) {
     challengeSnap = await db.collection('otp_challenges').doc(data.challengeId).get();
   } else {
-    const latestQuery = await db
+    const activeSnap = await db
       .collection('otp_challenges')
       .where('userId', '==', uid)
       .where('channel', '==', 'sms')
       .where('used', '==', false)
-      .orderBy('createdAt', 'desc')
-      .limit(1)
       .get();
-    if (latestQuery.empty) {
+    if (activeSnap.empty) {
       throw new HttpsError('not-found', 'No active verification code found. Please request a new one.');
     }
-    challengeSnap = latestQuery.docs[0];
+    const sorted = [...activeSnap.docs].sort((a, b) => {
+      const aMs = (a.data().createdAt as FirebaseFirestore.Timestamp | undefined)?.toMillis?.() ?? 0;
+      const bMs = (b.data().createdAt as FirebaseFirestore.Timestamp | undefined)?.toMillis?.() ?? 0;
+      return bMs - aMs;
+    });
+    challengeSnap = sorted[0];
   }
 
   if (!challengeSnap.exists) {

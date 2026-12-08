@@ -49,6 +49,8 @@ abstract final class WithdrawalFormatters {
     return switch (type) {
       WithdrawalType.profit => 'Profit withdrawal',
       WithdrawalType.capital => 'Matured capital withdrawal',
+      WithdrawalType.directReferral => 'Direct referral withdrawal',
+      WithdrawalType.profitShare => 'Profit share withdrawal',
     };
   }
 
@@ -56,6 +58,8 @@ abstract final class WithdrawalFormatters {
     return switch (type) {
       WithdrawalType.profit => 'Profit',
       WithdrawalType.capital => 'Matured capital',
+      WithdrawalType.directReferral => 'Direct referral',
+      WithdrawalType.profitShare => 'Profit share',
     };
   }
 

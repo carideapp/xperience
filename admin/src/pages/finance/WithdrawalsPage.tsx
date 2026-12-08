@@ -14,6 +14,7 @@ import {
 } from '../../components';
 import { adminApi } from '../../services/adminApi';
 import type { WithdrawalAdminRecord } from '../../types/admin';
+import { formatWithdrawalTypeLabel } from '../referrals/referralHelpers';
 
 type WithdrawalAction = 'under_review' | 'approve' | 'processing' | 'paid' | 'reject';
 
@@ -32,6 +33,8 @@ export function WithdrawalsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [currencyFilter, setCurrencyFilter] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
@@ -46,6 +49,8 @@ export function WithdrawalsPage() {
         status: statusFilter || undefined,
         type: typeFilter || undefined,
         currency: currencyFilter || undefined,
+        fromDate: fromDate ? `${fromDate}T00:00:00.000Z` : undefined,
+        toDate: toDate ? `${toDate}T23:59:59.999Z` : undefined,
       });
       setItems(res.items ?? []);
     } catch (err) {
@@ -53,7 +58,7 @@ export function WithdrawalsPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, typeFilter, currencyFilter]);
+  }, [statusFilter, typeFilter, currencyFilter, fromDate, toDate]);
 
   useEffect(() => {
     void load();
@@ -75,39 +80,44 @@ export function WithdrawalsPage() {
   }, [items]);
 
   const openAction = (record: WithdrawalAdminRecord, action: WithdrawalAction) => {
-    const refLabel = `${record.reference} (${record.type} · ${record.currency})`;
+    const refLabel = `${record.reference} (${formatWithdrawalTypeLabel(record.type)} · ${record.currency})`;
+    const bankLine = record.bankDetails
+      ? ` Payout Bank: ${record.bankDetails.bankName} — ${record.bankDetails.accountNumber} (${record.bankDetails.accountName}).`
+      : record.destinationSummary
+      ? ` Destination: ${record.destinationSummary}.`
+      : '';
     const configs: Record<WithdrawalAction, Omit<PendingWithdrawalAction, 'record' | 'action'>> = {
       under_review: {
         title: 'Mark Withdrawal Under Review',
-        description: `Move ${refLabel} to under review?`,
+        description: `Move ${refLabel} to under review?${bankLine}`,
         confirmLabel: 'Mark Under Review',
         confirmVariant: 'primary',
         requireReason: false,
       },
       approve: {
         title: 'Approve Withdrawal',
-        description: `Approve withdrawal ${refLabel}? Server validation will verify eligibility and window rules.`,
+        description: `Approve withdrawal ${refLabel}? Server validation will verify eligibility and window rules.${bankLine}`,
         confirmLabel: 'Approve Withdrawal',
         confirmVariant: 'primary',
         requireReason: false,
       },
       processing: {
         title: 'Mark Withdrawal Processing',
-        description: `Mark withdrawal ${refLabel} as processing for payout?`,
+        description: `Mark withdrawal ${refLabel} as processing for payout?${bankLine}`,
         confirmLabel: 'Mark Processing',
         confirmVariant: 'primary',
         requireReason: false,
       },
       paid: {
         title: 'Mark Withdrawal Paid',
-        description: `Confirm payout settlement for ${refLabel}? This records the final paid state in the audit log.`,
+        description: `Confirm payout settlement for ${refLabel}? This records the final paid state in the audit log.${bankLine}`,
         confirmLabel: 'Mark Paid',
         confirmVariant: 'primary',
         requireReason: false,
       },
       reject: {
         title: 'Reject Withdrawal',
-        description: `Reject withdrawal ${refLabel}? An audit reason is required and will be recorded.`,
+        description: `Reject withdrawal ${refLabel}? An audit reason is required and will be recorded.${bankLine}`,
         confirmLabel: 'Reject Withdrawal',
         confirmVariant: 'danger',
         requireReason: true,
@@ -177,7 +187,7 @@ export function WithdrawalsPage() {
       key: 'type',
       header: 'Type',
       sortValue: (r) => r.type,
-      render: (r) => <StatusBadge label={r.type} tone="primary" />,
+      render: (r) => <StatusBadge label={formatWithdrawalTypeLabel(r.type)} tone="primary" />,
     },
     {
       key: 'amount',
@@ -187,8 +197,19 @@ export function WithdrawalsPage() {
     },
     {
       key: 'destination',
-      header: 'Destination',
-      render: (r) => r.destinationSummary || '—',
+      header: 'Destination / Bank Details',
+      render: (r) =>
+        r.bankDetails ? (
+          <div>
+            <div>
+              <strong>{r.bankDetails.bankName}</strong>
+            </div>
+            <div className="mono">{r.bankDetails.accountNumber}</div>
+            <div className="stat-hint">{r.bankDetails.accountName}</div>
+          </div>
+        ) : (
+          r.destinationSummary || '—'
+        ),
     },
     {
       key: 'status',
@@ -306,6 +327,8 @@ export function WithdrawalsPage() {
               <option value="">All Types</option>
               <option value="profit">Profit</option>
               <option value="capital">Capital</option>
+              <option value="direct_referral">Direct Referral</option>
+              <option value="profit_share">Profit Share</option>
             </select>
 
             <select
@@ -318,6 +341,38 @@ export function WithdrawalsPage() {
               <option value="NGN">NGN</option>
               <option value="USD">USD</option>
             </select>
+
+            <input
+              type="date"
+              aria-label="From date"
+              className="field-input"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+            />
+
+            <input
+              type="date"
+              aria-label="To date"
+              className="field-input"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+            />
+
+            {(statusFilter || typeFilter || currencyFilter || fromDate || toDate) && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setStatusFilter('');
+                  setTypeFilter('');
+                  setCurrencyFilter('');
+                  setFromDate('');
+                  setToDate('');
+                }}
+              >
+                Clear
+              </Button>
+            )}
           </div>
         </div>
 

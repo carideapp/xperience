@@ -6,9 +6,11 @@ import { StateView } from './StateView';
 
 export function PermissionGuard({
   permission,
+  anyOf,
   children,
 }: {
   permission?: AdminPermission;
+  anyOf?: readonly AdminPermission[];
   children: ReactNode;
 }) {
   const { user, adminRole, loading, can } = useAuth();
@@ -21,7 +23,11 @@ export function PermissionGuard({
     return <Navigate to="/login" replace />;
   }
 
-  if (!adminRole || (permission && !can(permission))) {
+  const hasRequiredPermission =
+    (!permission || can(permission)) &&
+    (!anyOf || anyOf.length === 0 || anyOf.some((p) => can(p)));
+
+  if (!adminRole || !hasRequiredPermission) {
     return <Navigate to="/access-denied" replace />;
   }
 

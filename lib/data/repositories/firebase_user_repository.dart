@@ -34,6 +34,10 @@ class FirebaseUserRepository implements UserRepository {
       createdAt: FirebaseService.parseDateTime(data['createdAt']),
       preferredLanguage: data['preferredLanguage'] as String? ?? 'en',
       notificationPreferences: prefs,
+      referralCode: data['referralCode'] as String?,
+      referredBy: data['referredBy'] as String?,
+      referredByCode: data['referredByCode'] as String?,
+      referredAt: FirebaseService.parseOptionalDateTime(data['referredAt']),
     );
   }
 

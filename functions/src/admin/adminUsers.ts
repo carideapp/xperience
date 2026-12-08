@@ -29,13 +29,17 @@ export const adminAssignAdminRole = onCall(async (request) => {
   const { uid: actorUid, role: actorRole } = requireAdminPermission(request, 'manage_admins');
   const data = (request.data ?? {}) as {
     email?: string;
+    password?: string;
+    displayName?: string;
     adminRole?: string;
     reason?: string;
   };
 
   const email = data.email?.trim().toLowerCase() ?? '';
+  const password = typeof data.password === 'string' ? data.password : '';
+  const displayName = typeof data.displayName === 'string' ? data.displayName.trim() : '';
   const reason = data.reason?.trim() ?? '';
-  if (!email) {
+  if (!email || !email.includes('@')) {
     throw new HttpsError('invalid-argument', 'Valid email is required.');
   }
   if (!isValidAdminRole(data.adminRole)) {
@@ -44,12 +48,41 @@ export const adminAssignAdminRole = onCall(async (request) => {
   if (!reason) {
     throw new HttpsError('invalid-argument', 'Audit reason is required.');
   }
+  if (password && (password.length < 8 || password.length > 128)) {
+    throw new HttpsError('invalid-argument', 'Password must be between 8 and 128 characters.');
+  }
+  if (displayName.length > 100) {
+    throw new HttpsError('invalid-argument', 'Display name must be 100 characters or fewer.');
+  }
 
   let targetUser;
+  let created = false;
   try {
     targetUser = await auth.getUserByEmail(email);
-  } catch {
-    throw new HttpsError('not-found', `No Firebase Auth user found for ${email}.`);
+    if (password || displayName) {
+      targetUser = await auth.updateUser(targetUser.uid, {
+        ...(password ? { password } : {}),
+        ...(displayName ? { displayName } : {}),
+      });
+    }
+  } catch (err) {
+    const code = (err as { code?: string })?.code ?? '';
+    if (code !== 'auth/user-not-found') {
+      throw err;
+    }
+    if (!password) {
+      throw new HttpsError(
+        'invalid-argument',
+        `No existing account found for ${email}. Provide a password (at least 8 characters) to create this admin account.`
+      );
+    }
+    targetUser = await auth.createUser({
+      email,
+      password,
+      ...(displayName ? { displayName } : {}),
+      emailVerified: true,
+    });
+    created = true;
   }
 
   const nextClaims = {
@@ -61,14 +94,19 @@ export const adminAssignAdminRole = onCall(async (request) => {
   await writeAdminAuditLog({
     actorId: actorUid,
     actorRole,
-    action: 'admin_role_assigned',
+    action: created ? 'admin_user_created' : 'admin_role_assigned',
     targetCollection: 'users',
     targetId: targetUser.uid,
     reason,
-    metadata: { email, assignedRole: data.adminRole },
+    metadata: {
+      email,
+      assignedRole: data.adminRole,
+      createdNewAccount: created,
+      passwordSet: Boolean(password),
+    },
   });
 
-  return { uid: targetUser.uid };
+  return { uid: targetUser.uid, created };
 });
 
 export const adminRevokeAdminRole = onCall(async (request) => {
@@ -98,6 +136,7 @@ export const adminRevokeAdminRole = onCall(async (request) => {
   const nextClaims = { ...(targetUser.customClaims ?? {}) };
   delete nextClaims.adminRole;
   await auth.setCustomUserClaims(targetUid, nextClaims);
+  await auth.revokeRefreshTokens(targetUid);
 
   await writeAdminAuditLog({
     actorId: actorUid,

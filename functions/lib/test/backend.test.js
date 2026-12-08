@@ -34,6 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 const assert = __importStar(require("node:assert/strict"));
+const crypto = __importStar(require("node:crypto"));
 const node_test_1 = require("node:test");
 const https_1 = require("firebase-functions/v2/https");
 const helpers_1 = require("../src/utils/helpers");
@@ -150,12 +151,19 @@ const performance_1 = require("../src/functions/performance");
     });
 });
 (0, node_test_1.describe)('Live-Only Providers & Security Guards', () => {
-    (0, node_test_1.it)('rejects Flutterwave test keys and validates webhook signature', () => {
+    (0, node_test_1.it)('rejects Flutterwave test keys and validates v4 HMAC-SHA256 webhook signature', () => {
         assert.equal((0, secrets_1.isLiveFlutterwaveKey)('FLWSECK_TEST-123456-X'), false);
         assert.equal((0, secrets_1.isLiveFlutterwaveKey)('FLWSECK-liveprodkey123-X'), true);
-        assert.equal((0, flutterwave_1.verifyFlutterwaveWebhookSignature)('secret-hash', 'secret-hash'), true);
-        assert.equal((0, flutterwave_1.verifyFlutterwaveWebhookSignature)('wrong-hash', 'secret-hash'), false);
-        assert.equal((0, flutterwave_1.verifyFlutterwaveWebhookSignature)(undefined, 'secret-hash'), false);
+        assert.equal((0, secrets_1.isLiveFlutterwaveV4Config)(null, 'secret'), false);
+        assert.equal((0, secrets_1.isLiveFlutterwaveV4Config)('sandbox-id', 'secret'), false);
+        assert.equal((0, secrets_1.isLiveFlutterwaveV4Config)('cb9033c3-7cfd-4cad-97e3-47e908750ab2', 'live_secret'), true);
+        const secret = 'webhook-secret-hash';
+        const rawBody = Buffer.from(JSON.stringify({ type: 'charge.completed', data: { reference: 'XFXDEP-1' } }));
+        const validSig = crypto.createHmac('sha256', secret).update(rawBody).digest('base64');
+        assert.equal((0, flutterwave_1.verifyFlutterwaveWebhookSignature)(rawBody, validSig, secret), true);
+        assert.equal((0, flutterwave_1.verifyFlutterwaveWebhookSignature)(Buffer.from('{"tampered":true}'), validSig, secret), false);
+        assert.equal((0, flutterwave_1.verifyFlutterwaveWebhookSignature)(rawBody, validSig, 'wrong-secret'), false);
+        assert.equal((0, flutterwave_1.verifyFlutterwaveWebhookSignature)(rawBody, undefined, secret), false);
     });
     (0, node_test_1.it)('throws failed-precondition when Resend secrets are missing', async () => {
         delete process.env.RESEND_API_KEY;

@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.termiiSenderId = exports.termiiApiKey = exports.resendFromEmail = exports.resendApiKey = void 0;
 exports.getSecretValue = getSecretValue;
 exports.isLiveFlutterwaveKey = isLiveFlutterwaveKey;
+exports.isLiveFlutterwaveV4Config = isLiveFlutterwaveV4Config;
 const params_1 = require("firebase-functions/params");
 // Live-only secrets managed in Google Cloud Secret Manager.
 // Never store or fall back to test/sandbox keys.
@@ -30,5 +31,19 @@ function isLiveFlutterwaveKey(key) {
         return false;
     }
     return key.length > 0;
+}
+function isLiveFlutterwaveV4Config(clientId, clientSecret) {
+    const id = clientId?.trim() ?? '';
+    const secret = clientSecret?.trim() ?? '';
+    if (!id || !secret) {
+        return false;
+    }
+    const combined = `${id} ${secret}`;
+    if (combined.includes('_TEST-') ||
+        combined.includes('FLWSECK_TEST') ||
+        combined.toLowerCase().includes('sandbox')) {
+        return false;
+    }
+    return true;
 }
 //# sourceMappingURL=secrets.js.map

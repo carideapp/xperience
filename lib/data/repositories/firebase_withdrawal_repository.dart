@@ -16,7 +16,12 @@ class FirebaseWithdrawalRepository implements WithdrawalRepository {
   }
 
   WithdrawalType _parseType(String? raw) {
-    return raw == 'capital' ? WithdrawalType.capital : WithdrawalType.profit;
+    return switch (raw) {
+      'capital' => WithdrawalType.capital,
+      'direct_referral' => WithdrawalType.directReferral,
+      'profit_share' => WithdrawalType.profitShare,
+      _ => WithdrawalType.profit,
+    };
   }
 
   WithdrawalRecord _withdrawalFromMap(String id, Map<String, dynamic> data) {
@@ -173,6 +178,48 @@ class FirebaseWithdrawalRepository implements WithdrawalRepository {
   }
 
   @override
+  Future<WithdrawalRecord> requestReferralWithdrawal({
+    required WithdrawalType type,
+    required AppCurrency currency,
+    required double amount,
+    required String bankAccountId,
+    required String transactionPin,
+  }) async {
+    if (type != WithdrawalType.directReferral &&
+        type != WithdrawalType.profitShare) {
+      throw const AppException(
+        kind: AppErrorKind.validation,
+        message: 'Unsupported referral withdrawal type.',
+      );
+    }
+    final typeCode = type == WithdrawalType.directReferral
+        ? 'direct_referral'
+        : 'profit_share';
+    final res = await _firebase.callFunction('requestWithdrawal', {
+      'type': typeCode,
+      'currency': currency.code,
+      'amount': amount,
+      'bankAccountId': bankAccountId,
+      'transactionPin': transactionPin,
+    });
+    final id = res['id'] as String?;
+    if (id == null) {
+      throw const AppException(
+        kind: AppErrorKind.server,
+        message: 'Withdrawal submitted but record ID was missing.',
+      );
+    }
+    final record = await getWithdrawalById(id);
+    if (record == null) {
+      throw const AppException(
+        kind: AppErrorKind.notFound,
+        message: 'Unable to load withdrawal record.',
+      );
+    }
+    return record;
+  }
+
+  @override
   Stream<List<BankAccount>> watchBankAccounts() {
     final uid = _firebase.auth.currentUser?.uid;
     if (uid == null) return Stream.value(const []);
@@ -185,6 +232,32 @@ class FirebaseWithdrawalRepository implements WithdrawalRepository {
           (snap) =>
               snap.docs.map((d) => _bankFromMap(d.id, d.data())).toList(),
         );
+  }
+
+  @override
+  Future<List<BankDirectoryEntry>> listSupportedBanks({
+    required AppCurrency currency,
+  }) async {
+    final res = await _firebase.callFunction('manageBankAccount', {
+      'action': 'list_banks',
+      'currency': currency.code,
+    });
+    final rawList = res['banks'];
+    if (rawList is! List) return const [];
+    return rawList
+        .whereType<Map>()
+        .map((item) {
+          final code = (item['code'] as String? ?? '').trim();
+          final name = (item['name'] as String? ?? '').trim();
+          if (code.isEmpty || name.isEmpty) return null;
+          return BankDirectoryEntry(
+            code: code,
+            name: name,
+            currency: currency,
+          );
+        })
+        .whereType<BankDirectoryEntry>()
+        .toList();
   }
 
   @override

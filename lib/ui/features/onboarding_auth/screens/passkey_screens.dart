@@ -37,12 +37,13 @@ class PasskeySetupScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
+    final colors = context.colors;
 
     return AnimatedBuilder(
       animation: securityViewModel,
       builder: (context, _) {
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: XfxAppBar(
             showBrandTitle: true,
             onBack: onBack,
@@ -52,43 +53,39 @@ class PasskeySetupScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('A simpler, safer sign-in', style: typography.pageTitle),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Use Face ID, Touch ID or your device screen lock. Your biometric data never leaves your device.',
-                  style: typography.bodyMuted,
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                if (securityViewModel.error != null)
-                  AuthErrorBanner(error: securityViewModel.error!),
-                XfxCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Protected by your device',
-                        style: typography.cardTitle,
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        'Passkeys offer fast, phishing-resistant sign-in.',
-                        style: typography.bodyMuted,
-                      ),
-                    ],
-                  ),
+                const AuthHeroHeader(
+                  icon: Icons.vpn_key_outlined,
+                  badgeLabel: 'Passkey security',
+                  emphasizedBadge: true,
+                  title: 'A simpler, safer sign-in',
+                  subtitle:
+                      'Use Face ID, Touch ID or your device screen lock. Your biometric data never leaves your device.',
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                XfxNavRow(
-                  title: 'Securely saved',
-                  subtitle: 'Managed by your device or password manager',
-                  showDivider: false,
-                  onTap: () {},
+                if (securityViewModel.error != null)
+                  AuthErrorBanner(error: securityViewModel.error!),
+                const AuthInfoCard(
+                  icon: Icons.verified_user_outlined,
+                  title: 'Protected by your device',
+                  body: 'Passkeys offer fast, phishing-resistant sign-in.',
                 ),
-                XfxNavRow(
-                  title: 'Always your choice',
-                  subtitle: 'Manage passkeys in Security Centre',
-                  showDivider: false,
-                  onTap: onManagePasskeys,
+                const SizedBox(height: AppSpacing.lg),
+                AuthActionListCard(
+                  items: [
+                    AuthActionRowItem(
+                      icon: Icons.devices_other_rounded,
+                      title: 'Securely saved',
+                      subtitle: 'Managed by your device or password manager',
+                      showChevron: false,
+                      onTap: () {},
+                    ),
+                    AuthActionRowItem(
+                      icon: Icons.shield_outlined,
+                      title: 'Always your choice',
+                      subtitle: 'Manage passkeys in Security Centre',
+                      onTap: onManagePasskeys,
+                    ),
+                  ],
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 XfxButton(
@@ -145,12 +142,14 @@ class SignInWithPasskeyScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final typography = context.typography;
 
     return AnimatedBuilder(
       animation: securityViewModel,
       builder: (context, _) {
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: XfxAppBar(
             showBrandTitle: true,
             onBack: onBack,
@@ -160,32 +159,40 @@ class SignInWithPasskeyScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Unlock with your passkey', style: typography.pageTitle),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Use secure device authentication to unlock your saved passkey.',
-                  style: typography.bodyMuted,
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                if (securityViewModel.error != null)
-                  AuthErrorBanner(error: securityViewModel.error!),
-                XfxCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Verify your passkey', style: typography.cardTitle),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        'Continue with Face ID, Touch ID or your device screen lock.',
-                        style: typography.bodyMuted,
-                      ),
-                    ],
-                  ),
+                const AuthHeroHeader(
+                  icon: Icons.fingerprint_rounded,
+                  badgeLabel: 'Passkey sign-in',
+                  emphasizedBadge: true,
+                  title: 'Unlock with your passkey',
+                  subtitle:
+                      'Use secure device authentication to unlock your saved passkey.',
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                Text(
-                  'Financial actions may still require additional verification.',
-                  style: typography.caption,
+                if (securityViewModel.error != null)
+                  AuthErrorBanner(error: securityViewModel.error!),
+                const AuthInfoCard(
+                  icon: Icons.verified_user_outlined,
+                  title: 'Verify your passkey',
+                  body:
+                      'Continue with Face ID, Touch ID or your device screen lock.',
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: AppSpacing.iconXs,
+                      color: colors.textMuted,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        'Financial actions may still require additional verification.',
+                        style: typography.caption,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 XfxButton(
@@ -237,9 +244,9 @@ class PasskeySuccessScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final typography = context.typography;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: XfxAppBar(
         showBrandTitle: true,
         showBack: onBack != null,
@@ -250,45 +257,31 @@ class PasskeySuccessScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Your passkey is ready', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'You can now sign in with device authentication.',
-              style: typography.bodyMuted,
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            XfxCard(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.check_rounded,
-                    size: AppSpacing.iconMd,
-                    color: colors.success,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Passkey enabled', style: typography.cardTitle),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          '${_resolveDeviceLabel()} · Added just now',
-                          style: typography.bodyMuted,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+            const AuthHeroHeader(
+              icon: Icons.verified_user_outlined,
+              badgeLabel: 'Passkey active',
+              emphasizedBadge: true,
+              title: 'Your passkey is ready',
+              subtitle: 'You can now sign in with device authentication.',
             ),
             const SizedBox(height: AppSpacing.lg),
-            XfxNavRow(
-              title: 'Manage passkeys',
-              subtitle: 'Find this in Security Centre',
-              showDivider: false,
-              onTap: onManagePasskeys,
+            AuthInfoCard(
+              icon: Icons.check_rounded,
+              badgeBackground: colors.successSurface,
+              badgeIconColor: colors.success,
+              title: 'Passkey enabled',
+              body: '${_resolveDeviceLabel()} · Added just now',
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            AuthActionListCard(
+              items: [
+                AuthActionRowItem(
+                  icon: Icons.shield_outlined,
+                  title: 'Manage passkeys',
+                  subtitle: 'Find this in Security Centre',
+                  onTap: onManagePasskeys,
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.xl),
             XfxButton(
@@ -317,9 +310,10 @@ class NoSavedPasskeysScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
+    final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: XfxAppBar(
         showBrandTitle: true,
         onBack: onBack,
@@ -329,18 +323,17 @@ class NoSavedPasskeysScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('No passkey on this device', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'You can still sign in with your password and complete account verification.',
-              style: typography.bodyMuted,
+            const AuthHeroHeader(
+              icon: Icons.key_off_outlined,
+              badgeLabel: 'Passkey unavailable',
+              title: 'No passkey on this device',
+              subtitle:
+                  'You can still sign in with your password and complete account verification.',
             ),
-            const SizedBox(height: AppSpacing.xl),
-            XfxCard(
-              child: Text(
-                'No financial action is performed on this screen.',
-                style: typography.bodyMuted,
-              ),
+            const SizedBox(height: AppSpacing.lg),
+            const AuthInfoCard(
+              icon: Icons.info_outline_rounded,
+              body: 'No financial action is performed on this screen.',
             ),
             const SizedBox(height: AppSpacing.xl),
             XfxButton(

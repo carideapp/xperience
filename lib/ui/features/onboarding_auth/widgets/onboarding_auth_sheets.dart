@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/widgets.dart';
+import 'auth_shared_widgets.dart';
 
 class CountryDialOption {
   const CountryDialOption({
@@ -32,25 +33,38 @@ Future<String?> showCountryPickerSheet(
     context: context,
     title: 'Select country',
     subtitle: 'Choose your country of residence.',
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (int i = 0; i < kSupportedCountries.length; i++)
-          XfxNavRow(
-            title: kSupportedCountries[i].country,
-            trailing: selectedCountry == kSupportedCountries[i].country
-                ? Icon(
-                    Icons.check_rounded,
-                    size: AppSpacing.iconSm,
-                    color: context.colors.primary,
-                  )
-                : null,
-            showDivider: i < kSupportedCountries.length - 1,
-            onTap: () => Navigator.of(context).pop(
-              kSupportedCountries[i].country,
+    child: XfxCard(
+      elevated: true,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < kSupportedCountries.length; i++)
+            XfxNavRow(
+              title: kSupportedCountries[i].country,
+              trailing: selectedCountry == kSupportedCountries[i].country
+                  ? Container(
+                      width: AppSpacing.iconLg,
+                      height: AppSpacing.iconLg,
+                      decoration: BoxDecoration(
+                        color: context.colors.accentTintSurface,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.check_rounded,
+                        size: AppSpacing.iconXs,
+                        color: context.colors.primary,
+                      ),
+                    )
+                  : null,
+              showDivider: i < kSupportedCountries.length - 1,
+              onTap: () => Navigator.of(context).pop(
+                kSupportedCountries[i].country,
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     ),
   );
 }
@@ -64,24 +78,37 @@ Future<CountryDialOption?> showCountryCodePickerSheet(
     context: context,
     title: 'Select country code',
     subtitle: 'Choose the calling code for your phone number.',
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (int i = 0; i < kSupportedCountries.length; i++)
-          XfxNavRow(
-            title:
-                '${kSupportedCountries[i].country} (${kSupportedCountries[i].dialCode})',
-            trailing: selectedDialCode == kSupportedCountries[i].dialCode
-                ? Icon(
-                    Icons.check_rounded,
-                    size: AppSpacing.iconSm,
-                    color: context.colors.primary,
-                  )
-                : null,
-            showDivider: i < kSupportedCountries.length - 1,
-            onTap: () => Navigator.of(context).pop(kSupportedCountries[i]),
-          ),
-      ],
+    child: XfxCard(
+      elevated: true,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < kSupportedCountries.length; i++)
+            XfxNavRow(
+              title:
+                  '${kSupportedCountries[i].country} (${kSupportedCountries[i].dialCode})',
+              trailing: selectedDialCode == kSupportedCountries[i].dialCode
+                  ? Container(
+                      width: AppSpacing.iconLg,
+                      height: AppSpacing.iconLg,
+                      decoration: BoxDecoration(
+                        color: context.colors.accentTintSurface,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.check_rounded,
+                        size: AppSpacing.iconXs,
+                        color: context.colors.primary,
+                      ),
+                    )
+                  : null,
+              showDivider: i < kSupportedCountries.length - 1,
+              onTap: () => Navigator.of(context).pop(kSupportedCountries[i]),
+            ),
+        ],
+      ),
     ),
   );
 }
@@ -166,7 +193,6 @@ Future<String?> showChangePhoneSheet(
 
 /// Bottom sheet displaying terms, privacy, and risk disclosure summary.
 Future<void> showDisclosureSheet(BuildContext context) {
-  final typography = context.typography;
   return showXfxBottomSheet<void>(
     context: context,
     title: 'Terms, Privacy & Risk Disclosure',
@@ -174,14 +200,18 @@ Future<void> showDisclosureSheet(BuildContext context) {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Investments involve risk and returns are not guaranteed. Past reported performance does not guarantee future results.',
-          style: typography.body,
+        const AuthInfoCard(
+          icon: Icons.gpp_maybe_outlined,
+          title: 'Investment risk disclosure',
+          body:
+              'Investments involve risk and returns are not guaranteed. Past reported performance does not guarantee future results.',
         ),
         const SizedBox(height: AppSpacing.md),
-        Text(
-          'Your personal data and financial records are protected under strict access controls and encrypted transport.',
-          style: typography.bodyMuted,
+        const AuthInfoCard(
+          icon: Icons.verified_user_outlined,
+          title: 'Data protection',
+          body:
+              'Your personal data and financial records are protected under strict access controls and encrypted transport.',
         ),
         const SizedBox(height: AppSpacing.lg),
         XfxButton(

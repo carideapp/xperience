@@ -84,6 +84,7 @@ abstract final class PackageDisplayFormatters {
 
   static String paymentMethodLabel(String method) {
     return switch (method.toLowerCase()) {
+      'wallet' => 'Wallet balance',
       'bank_transfer' || 'bank transfer' => 'Bank transfer',
       'card' => 'Debit / Credit card',
       'ussd' => 'USSD',

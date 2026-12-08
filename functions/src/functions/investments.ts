@@ -150,12 +150,14 @@ export const createInvestment = onCall(
     }
 
     const subDoc = subsSnap.docs[0];
+    const referralRef = db.collection('referrals').doc(uid);
 
     const result = await db.runTransaction(async (trx) => {
-      const [pkgSnap, walletSnap, freshSubSnap] = await Promise.all([
+      const [pkgSnap, walletSnap, freshSubSnap, referralSnap] = await Promise.all([
         trx.get(pkgRef),
         trx.get(walletRef),
         trx.get(subDoc.ref),
+        trx.get(referralRef),
       ]);
 
       if (!pkgSnap.exists) {
@@ -245,6 +247,13 @@ export const createInvestment = onCall(
         relatedEntityId: investmentRef.id,
         relatedEntityLabel: packageName,
       });
+
+      if (referralSnap.exists) {
+        trx.update(referralRef, {
+          investmentStatus: 'active',
+          updatedAt: nowTs,
+        });
+      }
 
       return {
         id: investmentRef.id,

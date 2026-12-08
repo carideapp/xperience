@@ -38,6 +38,66 @@ export function buildNonSecretProviderStatus(env: {
   };
 }
 
+export function validateMaintenanceAndSupportSettings(
+  data: Record<string, unknown>
+): {
+  maintenanceMode: boolean;
+  maintenanceMessage: string | null;
+  supportEmail: string | null;
+  supportPhone: string | null;
+} {
+  if (
+    data.maintenanceMode !== undefined &&
+    typeof data.maintenanceMode !== 'boolean'
+  ) {
+    throw new HttpsError('invalid-argument', 'maintenanceMode must be a boolean.');
+  }
+  const maintenanceMode = data.maintenanceMode === true;
+
+  let maintenanceMessage: string | null = null;
+  if (data.maintenanceMessage !== undefined && data.maintenanceMessage !== null) {
+    if (typeof data.maintenanceMessage !== 'string') {
+      throw new HttpsError('invalid-argument', 'maintenanceMessage must be a string or null.');
+    }
+    const trimmed = data.maintenanceMessage.trim();
+    if (trimmed.length > 500) {
+      throw new HttpsError(
+        'invalid-argument',
+        'maintenanceMessage must be 500 characters or fewer.'
+      );
+    }
+    maintenanceMessage = trimmed.length > 0 ? trimmed : null;
+  }
+
+  let supportEmail: string | null = null;
+  if (data.supportEmail !== undefined && data.supportEmail !== null) {
+    if (typeof data.supportEmail !== 'string') {
+      throw new HttpsError('invalid-argument', 'supportEmail must be a string or null.');
+    }
+    const trimmed = data.supportEmail.trim().toLowerCase();
+    if (trimmed.length > 0) {
+      if (trimmed.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+        throw new HttpsError('invalid-argument', 'supportEmail must be a valid email address.');
+      }
+      supportEmail = trimmed;
+    }
+  }
+
+  let supportPhone: string | null = null;
+  if (data.supportPhone !== undefined && data.supportPhone !== null) {
+    if (typeof data.supportPhone !== 'string') {
+      throw new HttpsError('invalid-argument', 'supportPhone must be a string or null.');
+    }
+    const trimmed = data.supportPhone.trim();
+    if (trimmed.length > 40) {
+      throw new HttpsError('invalid-argument', 'supportPhone must be 40 characters or fewer.');
+    }
+    supportPhone = trimmed.length > 0 ? trimmed : null;
+  }
+
+  return { maintenanceMode, maintenanceMessage, supportEmail, supportPhone };
+}
+
 export const adminGetPlatformSettings = onCall(async (request) => {
   requireAdminPermission(request, 'manage_platform_settings');
   const snap = await db.collection('platform_settings').doc('global').get();
@@ -64,6 +124,10 @@ export const adminGetPlatformSettings = onCall(async (request) => {
         typeof d.saturdayWindowEndMinute === 'number' ? d.saturdayWindowEndMinute : null,
       minWithdrawalNgn: typeof d.minWithdrawalNgn === 'number' ? d.minWithdrawalNgn : null,
       minWithdrawalUsd: typeof d.minWithdrawalUsd === 'number' ? d.minWithdrawalUsd : null,
+      maintenanceMode: Boolean(d.maintenanceMode),
+      maintenanceMessage: (d.maintenanceMessage as string | null) ?? null,
+      supportEmail: (d.supportEmail as string | null) ?? null,
+      supportPhone: (d.supportPhone as string | null) ?? null,
       updatedAt: toIso(d.updatedAt),
       updatedBy: (d.updatedBy as string | null) ?? null,
     },
@@ -138,6 +202,9 @@ export const adminSavePlatformSettings = onCall(async (request) => {
     ? data.enabledPaymentMethods.map((m) => String(m).trim()).filter(Boolean).slice(0, 20)
     : [];
 
+  const { maintenanceMode, maintenanceMessage, supportEmail, supportPhone } =
+    validateMaintenanceAndSupportSettings(data);
+
   const payload = {
     paymentProviderConfigured: Boolean(data.paymentProviderConfigured),
     ngnEnabled: Boolean(data.ngnEnabled),
@@ -150,6 +217,10 @@ export const adminSavePlatformSettings = onCall(async (request) => {
     saturdayWindowEndMinute: endMinute,
     minWithdrawalNgn,
     minWithdrawalUsd,
+    maintenanceMode,
+    maintenanceMessage,
+    supportEmail,
+    supportPhone,
     updatedAt: Timestamp.now(),
     updatedBy: uid,
   };
@@ -167,6 +238,7 @@ export const adminSavePlatformSettings = onCall(async (request) => {
       ngnEnabled: payload.ngnEnabled,
       usdEnabled: payload.usdEnabled,
       businessTimezone,
+      maintenanceMode: payload.maintenanceMode,
     },
   });
 

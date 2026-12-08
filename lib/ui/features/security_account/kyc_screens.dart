@@ -18,19 +18,31 @@ class KycEntryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<SecurityAccountViewModel>();
+    final colors = context.colors;
 
     if (vm.isLoadingKyc && vm.kycRecord == null) {
-      return const XfxScaffold(
-        appBar: XfxAppBar(showBrandTitle: true),
-        body: XfxStateView(
-          kind: XfxStateKind.loading,
-          message: 'Checking verification status...',
+      return XfxScaffold(
+        backgroundColor: colors.surface,
+        appBar: const XfxAppBar(showBrandTitle: true),
+        body: const Padding(
+          padding: AppSpacing.screenPadding,
+          child: Center(
+            child: XfxCard(
+              elevated: true,
+              padding: EdgeInsets.all(AppSpacing.xl),
+              child: XfxStateView(
+                kind: XfxStateKind.loading,
+                message: 'Checking verification status...',
+              ),
+            ),
+          ),
         ),
       );
     }
 
     if (vm.kycError != null && vm.kycRecord == null) {
       return XfxScaffold(
+        backgroundColor: colors.surface,
         appBar: const XfxAppBar(showBrandTitle: true),
         body: SecurityErrorScreen(
           error: vm.kycError!,
@@ -56,51 +68,53 @@ class KycIntroScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.read<SecurityAccountViewModel>();
-    final typography = context.typography;
+    final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Verify your identity', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Complete verification to meet account requirements.',
-              style: typography.bodyMuted,
+            const SecurityHeroCard(
+              icon: Icons.badge_outlined,
+              title: 'Verify your identity',
+              subtitle: 'Complete verification to meet account requirements.',
+              statusLabel: 'Not started',
+              statusTone: XfxBadgeTone.neutral,
             ),
             const SizedBox(height: AppSpacing.lg),
-            XfxCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Your information is protected',
-                    style: typography.cardTitle,
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Documents are used for identity and compliance checks.',
-                    style: typography.bodyMuted,
-                  ),
-                ],
-              ),
+            const SecurityInfoCard(
+              icon: Icons.lock_outline_rounded,
+              tone: SecurityBadgeTone.success,
+              title: 'Your information is protected',
+              body: 'Documents are used for identity and compliance checks.',
             ),
             const SizedBox(height: AppSpacing.lg),
-            const XfxNavRow(
-              title: '1. Confirm personal information',
-              subtitle: 'Use the details on your identity document',
-            ),
-            const XfxNavRow(
-              title: '2. Upload a valid document',
-              subtitle: 'Clear, complete and unexpired',
-            ),
-            const XfxNavRow(
-              title: '3. Review and submit',
-              subtitle: 'The team will verify your information',
-              showDivider: false,
+            const SecuritySectionGroup(
+              title: 'Verification steps',
+              items: [
+                SecurityMenuItem(
+                  icon: Icons.person_outline_rounded,
+                  title: '1. Confirm personal information',
+                  subtitle: 'Use the details on your identity document',
+                  showChevron: false,
+                ),
+                SecurityMenuItem(
+                  icon: Icons.upload_file_outlined,
+                  title: '2. Upload a valid document',
+                  subtitle: 'Clear, complete and unexpired',
+                  showChevron: false,
+                ),
+                SecurityMenuItem(
+                  icon: Icons.fact_check_outlined,
+                  title: '3. Review and submit',
+                  subtitle: 'The team will verify your information',
+                  showChevron: false,
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.xl),
             XfxButton(
@@ -114,6 +128,7 @@ class KycIntroScreen extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       ),
@@ -162,9 +177,10 @@ class _KycPersonalDetailsScreenState extends State<KycPersonalDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<SecurityAccountViewModel>();
-    final typography = context.typography;
+    final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
@@ -173,48 +189,67 @@ class _KycPersonalDetailsScreenState extends State<KycPersonalDetailsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Confirm your details', style: typography.pageTitle),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Enter your legal information as shown on your document.',
-                style: typography.bodyMuted,
+              const SecurityHeroCard(
+                icon: Icons.person_outline_rounded,
+                title: 'Confirm your details',
+                subtitle:
+                    'Enter your legal information as shown on your document.',
+                statusLabel: 'Step 1 of 3',
+                statusTone: XfxBadgeTone.success,
               ),
               const SizedBox(height: AppSpacing.lg),
-              XfxTextField(
-                label: 'Legal first name',
-                controller: _firstNameCtrl,
-                validator: (v) =>
-                    AppValidators.requiredField(v, label: 'Legal first name'),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              XfxTextField(
-                label: 'Legal last name',
-                controller: _lastNameCtrl,
-                validator: (v) =>
-                    AppValidators.requiredField(v, label: 'Legal last name'),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              XfxTextField(
-                label: 'Date of birth',
-                hint: 'DD MMM YYYY',
-                controller: _dobCtrl,
-                validator: (v) =>
-                    AppValidators.requiredField(v, label: 'Date of birth'),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              XfxTextField(
-                label: 'Nationality',
-                controller: _nationalityCtrl,
-                validator: (v) =>
-                    AppValidators.requiredField(v, label: 'Nationality'),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              XfxTextField(
-                label: 'Residential address',
-                controller: _addressCtrl,
-                validator: (v) => AppValidators.requiredField(
-                  v,
-                  label: 'Residential address',
+              XfxCard(
+                elevated: true,
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    XfxTextField(
+                      label: 'Legal first name',
+                      controller: _firstNameCtrl,
+                      validator: (v) => AppValidators.requiredField(
+                        v,
+                        label: 'Legal first name',
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    XfxTextField(
+                      label: 'Legal last name',
+                      controller: _lastNameCtrl,
+                      validator: (v) => AppValidators.requiredField(
+                        v,
+                        label: 'Legal last name',
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    XfxTextField(
+                      label: 'Date of birth',
+                      hint: 'DD MMM YYYY',
+                      controller: _dobCtrl,
+                      validator: (v) => AppValidators.requiredField(
+                        v,
+                        label: 'Date of birth',
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    XfxTextField(
+                      label: 'Nationality',
+                      controller: _nationalityCtrl,
+                      validator: (v) => AppValidators.requiredField(
+                        v,
+                        label: 'Nationality',
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    XfxTextField(
+                      label: 'Residential address',
+                      controller: _addressCtrl,
+                      validator: (v) => AppValidators.requiredField(
+                        v,
+                        label: 'Residential address',
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (vm.actionError != null) ...[
@@ -249,6 +284,7 @@ class _KycPersonalDetailsScreenState extends State<KycPersonalDetailsScreen> {
                   }
                 },
               ),
+              const SizedBox(height: AppSpacing.lg),
             ],
           ),
         ),
@@ -268,35 +304,57 @@ class IdentityDocumentSelectionScreen extends StatelessWidget {
     final colors = context.colors;
     final selected = vm.selectedDocumentType;
 
+    IconData iconFor(KycDocumentType type) => switch (type) {
+          KycDocumentType.nationalId => Icons.credit_card_outlined,
+          KycDocumentType.passport => Icons.menu_book_outlined,
+          KycDocumentType.driversLicence => Icons.directions_car_outlined,
+        };
+
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Choose identity document', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Use a valid, government-issued document accepted by the platform.',
-              style: typography.bodyMuted,
+            const SecurityHeroCard(
+              icon: Icons.badge_outlined,
+              title: 'Choose identity document',
+              subtitle:
+                  'Use a valid, government-issued document accepted by the platform.',
+              statusLabel: 'Step 2 of 3',
+              statusTone: XfxBadgeTone.success,
             ),
             const SizedBox(height: AppSpacing.lg),
-            for (var i = 0; i < KycDocumentType.values.length; i++)
-              XfxNavRow(
-                title: KycDocumentType.values[i].label,
-                subtitle: KycDocumentType.values[i].subtitle,
-                showDivider: i < KycDocumentType.values.length - 1,
-                trailing: selected == KycDocumentType.values[i]
-                    ? Icon(
-                        Icons.check_circle_rounded,
-                        size: AppSpacing.iconSm,
-                        color: colors.primary,
-                      )
-                    : null,
-                onTap: () => vm.selectKycDocumentType(KycDocumentType.values[i]),
-              ),
-            const SizedBox(height: AppSpacing.lg),
+            SecuritySectionGroup(
+              title: 'Accepted documents',
+              items: [
+                for (final docType in KycDocumentType.values)
+                  SecurityMenuItem(
+                    icon: iconFor(docType),
+                    tone: selected == docType
+                        ? SecurityBadgeTone.success
+                        : SecurityBadgeTone.primary,
+                    title: docType.label,
+                    subtitle: docType.subtitle,
+                    showChevron: false,
+                    trailing: selected == docType
+                        ? Icon(
+                            Icons.check_circle_rounded,
+                            size: AppSpacing.iconMd,
+                            color: colors.primary,
+                          )
+                        : Icon(
+                            Icons.radio_button_unchecked_rounded,
+                            size: AppSpacing.iconMd,
+                            color: colors.textMuted,
+                          ),
+                    onTap: () => vm.selectKycDocumentType(docType),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
             Text(
               'Accepted document types follow platform compliance rules.',
               style: typography.bodyMuted,
@@ -313,6 +371,7 @@ class IdentityDocumentSelectionScreen extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       ),
@@ -328,22 +387,27 @@ class DocumentUploadScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final vm = context.watch<SecurityAccountViewModel>();
     final typography = context.typography;
+    final colors = context.colors;
     final docType = vm.selectedDocumentType;
     final canProceed = vm.frontFilePath != null &&
         (!docType.requiresBack || vm.backFilePath != null);
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Upload your document', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Make sure all details are clear and the full document is visible.',
-              style: typography.bodyMuted,
+            SecurityHeroCard(
+              icon: Icons.upload_file_outlined,
+              title: 'Upload your document',
+              subtitle:
+                  'Make sure all details are clear and the full document is visible.',
+              statusLabel: canProceed ? 'Ready to review' : docType.label,
+              statusTone:
+                  canProceed ? XfxBadgeTone.success : XfxBadgeTone.warning,
             ),
             const SizedBox(height: AppSpacing.lg),
             _DocumentSlotCard(
@@ -372,17 +436,21 @@ class DocumentUploadScreen extends StatelessWidget {
               ),
             ],
             const SizedBox(height: AppSpacing.lg),
-            XfxNavRow(
-              title: vm.frontFilePath == null
-                  ? 'Upload document'
-                  : 'Replace document',
-              subtitle: 'Take a photo or choose from device',
-              showDivider: false,
-              onTap: () => _pickSourceSheet(
-                context,
-                vm,
-                KycDocumentSide.front,
-              ),
+            SecuritySectionGroup(
+              items: [
+                SecurityMenuItem(
+                  icon: Icons.camera_alt_outlined,
+                  title: vm.frontFilePath == null
+                      ? 'Upload document'
+                      : 'Replace document',
+                  subtitle: 'Take a photo or choose from device',
+                  onTap: () => _pickSourceSheet(
+                    context,
+                    vm,
+                    KycDocumentSide.front,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
@@ -410,6 +478,7 @@ class DocumentUploadScreen extends StatelessWidget {
                       )
                   : null,
             ),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       ),
@@ -473,11 +542,23 @@ class _DocumentSlotCard extends StatelessWidget {
     final sizeLabel = fileSizeBytes != null
         ? '${(fileSizeBytes! / (1024 * 1024)).toStringAsFixed(1)} MB'
         : null;
+    final isUploaded = fileName != null;
 
     return XfxCard(
+      elevated: true,
       onTap: onTap,
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Row(
         children: [
+          SecurityIconBadge(
+            icon: isUploaded
+                ? Icons.check_circle_outline_rounded
+                : Icons.upload_rounded,
+            tone: isUploaded
+                ? SecurityBadgeTone.success
+                : SecurityBadgeTone.primary,
+          ),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -485,18 +566,19 @@ class _DocumentSlotCard extends StatelessWidget {
                 Text(title, style: typography.cardTitle),
                 const SizedBox(height: AppSpacing.xxs),
                 Text(
-                  fileName != null
+                  isUploaded
                       ? '$fileName${sizeLabel != null ? ' · $sizeLabel' : ''} · Ready'
                       : 'Tap to take a photo or choose from device',
-                  style: typography.bodyMuted,
+                  style: typography.caption,
                 ),
               ],
             ),
           ),
+          const SizedBox(width: AppSpacing.sm),
           Icon(
-            fileName != null ? Icons.check_circle_rounded : Icons.upload_rounded,
+            isUploaded ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
             size: AppSpacing.iconMd,
-            color: fileName != null ? colors.success : colors.textSecondary,
+            color: isUploaded ? colors.success : colors.textMuted,
           ),
         ],
       ),
@@ -525,48 +607,71 @@ class _KycReviewScreenState extends State<KycReviewScreen> {
         (docType.requiresBack && vm.backFilePath != null ? 1 : 0);
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Review your submission', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Check your details and uploads before sending.',
-              style: typography.bodyMuted,
+            const SecurityHeroCard(
+              icon: Icons.fact_check_outlined,
+              title: 'Review your submission',
+              subtitle: 'Check your details and uploads before sending.',
+              statusLabel: 'Step 3 of 3',
+              statusTone: XfxBadgeTone.success,
             ),
             const SizedBox(height: AppSpacing.lg),
-            XfxNavRow(
-              title: 'Full legal name',
-              subtitle: '${vm.kycFirstName} ${vm.kycLastName}'.trim(),
-            ),
-            XfxNavRow(
-              title: 'Date of birth',
-              subtitle: vm.kycDateOfBirth.isEmpty ? '—' : vm.kycDateOfBirth,
-            ),
-            XfxNavRow(
-              title: 'Document type',
-              subtitle: docType.label,
-            ),
-            XfxNavRow(
-              title: 'Files',
-              subtitle: docType.requiresBack
-                  ? 'Front and back · $fileCount documents'
-                  : '$fileCount document',
-              showDivider: false,
+            SecuritySectionGroup(
+              title: 'Submission summary',
+              items: [
+                SecurityMenuItem(
+                  icon: Icons.person_outline_rounded,
+                  title: 'Full legal name',
+                  subtitle: '${vm.kycFirstName} ${vm.kycLastName}'.trim(),
+                  showChevron: false,
+                ),
+                SecurityMenuItem(
+                  icon: Icons.cake_outlined,
+                  title: 'Date of birth',
+                  subtitle:
+                      vm.kycDateOfBirth.isEmpty ? '—' : vm.kycDateOfBirth,
+                  showChevron: false,
+                ),
+                SecurityMenuItem(
+                  icon: Icons.badge_outlined,
+                  title: 'Document type',
+                  subtitle: docType.label,
+                  showChevron: false,
+                ),
+                SecurityMenuItem(
+                  icon: Icons.attach_file_rounded,
+                  tone: SecurityBadgeTone.success,
+                  title: 'Files',
+                  subtitle: docType.requiresBack
+                      ? 'Front and back · $fileCount documents'
+                      : '$fileCount document',
+                  showChevron: false,
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.lg),
-            CheckboxListTile(
-              value: _confirmed,
-              activeColor: colors.primary,
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              onChanged: (v) => setState(() => _confirmed = v ?? false),
-              title: Text(
-                'I confirm this information is accurate and these documents belong to me.',
-                style: typography.bodyMuted,
+            XfxCard(
+              elevated: true,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.xs,
+              ),
+              child: CheckboxListTile(
+                value: _confirmed,
+                activeColor: colors.primary,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                onChanged: (v) => setState(() => _confirmed = v ?? false),
+                title: Text(
+                  'I confirm this information is accurate and these documents belong to me.',
+                  style: typography.bodyMuted,
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
@@ -599,6 +704,7 @@ class _KycReviewScreenState extends State<KycReviewScreen> {
                     }
                   : null,
             ),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       ),
@@ -613,52 +719,71 @@ class KycPendingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<SecurityAccountViewModel>();
-    final typography = context.typography;
+    final colors = context.colors;
     final record = vm.kycRecord;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Verification in progress', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Your documents have been submitted for review.',
-              style: typography.bodyMuted,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            XfxCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Pending review', style: typography.cardTitle),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'We\'ll notify you when verification is complete or more information is needed.',
-                    style: typography.bodyMuted,
+            SecurityHeroCard(
+              icon: Icons.hourglass_top_rounded,
+              title: 'Verification in progress',
+              subtitle: 'Your documents have been submitted for review.',
+              statusLabel: 'Pending review',
+              statusTone: XfxBadgeTone.warning,
+              footer: SecurityHeroMetaStrip(
+                items: [
+                  if (record?.documentType != null)
+                    SecurityHeroMetaItem(
+                      label: 'Document type',
+                      value: KycDocumentType.fromId(record!.documentType).label,
+                    ),
+                  SecurityHeroMetaItem(
+                    label: 'Submitted',
+                    value: AppFormatters.formatDateTime(record?.submittedAt),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            if (record?.documentType != null)
-              XfxNavRow(
-                title: 'Document type',
-                subtitle: KycDocumentType.fromId(record!.documentType).label,
-              ),
-            XfxNavRow(
-              title: 'Submitted',
-              subtitle: AppFormatters.formatDateTime(record?.submittedAt),
-              showDivider: false,
+            const SecurityInfoCard(
+              icon: Icons.notifications_active_outlined,
+              tone: SecurityBadgeTone.warning,
+              title: 'Pending review',
+              body:
+                  'We\'ll notify you when verification is complete or more information is needed.',
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            SecuritySectionGroup(
+              title: 'Submission details',
+              items: [
+                if (record?.documentType != null)
+                  SecurityMenuItem(
+                    icon: Icons.badge_outlined,
+                    title: 'Document type',
+                    subtitle:
+                        KycDocumentType.fromId(record!.documentType).label,
+                    showChevron: false,
+                  ),
+                SecurityMenuItem(
+                  icon: Icons.schedule_rounded,
+                  title: 'Submitted',
+                  subtitle: AppFormatters.formatDateTime(record?.submittedAt),
+                  showChevron: false,
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.xl),
             XfxButton(
               label: 'Back to Security Centre',
               onPressed: () => Navigator.of(context).pop(),
             ),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       ),
@@ -677,57 +802,71 @@ class KycVerifiedScreen extends StatelessWidget {
     final colors = context.colors;
     final record = vm.kycRecord;
     final fullName = vm.profile?.fullName ?? '';
+    final verifiedMeta = [
+      if (fullName.isNotEmpty) fullName,
+      if (record?.reviewedAt != null)
+        'Verified ${AppFormatters.formatDate(record!.reviewedAt)}',
+    ].join(' · ');
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Identity verified', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Your identity checks are complete.',
-              style: typography.bodyMuted,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            XfxCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.check_rounded,
-                        size: AppSpacing.iconSm,
-                        color: colors.success,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Text('Verified', style: typography.cardTitle),
-                    ],
+            SecurityHeroCard(
+              icon: Icons.verified_user_outlined,
+              title: 'Identity verified',
+              subtitle: 'Your identity checks are complete.',
+              statusLabel: 'Verified',
+              statusTone: XfxBadgeTone.success,
+              footer: SecurityHeroMetaStrip(
+                items: [
+                  SecurityHeroMetaItem(
+                    label: 'Document',
+                    value: record?.documentType != null
+                        ? KycDocumentType.fromId(record!.documentType).label
+                        : 'Government-issued ID',
                   ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    [
-                      if (fullName.isNotEmpty) fullName,
-                      if (record?.reviewedAt != null)
-                        'Verified ${AppFormatters.formatDate(record!.reviewedAt)}',
-                    ].join(' · '),
-                    style: typography.bodyMuted,
-                  ),
+                  if (record?.reviewedAt != null)
+                    SecurityHeroMetaItem(
+                      label: 'Verified on',
+                      value: AppFormatters.formatDate(record!.reviewedAt),
+                    ),
                 ],
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            XfxNavRow(
-              title: 'Document',
-              subtitle: record?.documentType != null
-                  ? KycDocumentType.fromId(record!.documentType).label
-                  : 'Government-issued ID',
-              showDivider: false,
+            SecurityInfoCard(
+              icon: Icons.check_circle_outline_rounded,
+              tone: SecurityBadgeTone.success,
+              title: 'Verified',
+              body: verifiedMeta.isNotEmpty
+                  ? verifiedMeta
+                  : 'Your identity verification is complete.',
+              trailing: const XfxStatusBadge(
+                label: 'Verified',
+                tone: XfxBadgeTone.success,
+              ),
             ),
             const SizedBox(height: AppSpacing.lg),
+            SecuritySectionGroup(
+              title: 'Verified document',
+              items: [
+                SecurityMenuItem(
+                  icon: Icons.badge_outlined,
+                  tone: SecurityBadgeTone.success,
+                  title: 'Document',
+                  subtitle: record?.documentType != null
+                      ? KycDocumentType.fromId(record!.documentType).label
+                      : 'Government-issued ID',
+                  showChevron: false,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
             Text(
               'Keep your information up to date. Changes to identity details may require another review.',
               style: typography.bodyMuted,
@@ -737,6 +876,7 @@ class KycVerifiedScreen extends StatelessWidget {
               label: 'Back to Security Centre',
               onPressed: () => Navigator.of(context).pop(),
             ),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       ),
@@ -752,43 +892,40 @@ class KycRejectedScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final vm = context.watch<SecurityAccountViewModel>();
     final typography = context.typography;
+    final colors = context.colors;
     final reason = vm.kycRecord?.rejectionReason ??
         'Your document could not be verified. Please upload a clearer photo.';
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Update your document', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Some details need your attention.',
-              style: typography.bodyMuted,
+            const SecurityHeroCard(
+              icon: Icons.error_outline_rounded,
+              title: 'Update your document',
+              subtitle: 'Some details need your attention.',
+              statusLabel: 'Action needed',
+              statusTone: XfxBadgeTone.error,
             ),
             const SizedBox(height: AppSpacing.lg),
-            XfxCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Document needs replacement',
-                    style: typography.cardTitle,
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(reason, style: typography.bodyMuted),
-                ],
-              ),
+            SecurityInfoCard(
+              icon: Icons.report_problem_outlined,
+              tone: SecurityBadgeTone.error,
+              title: 'Document needs replacement',
+              body: reason,
             ),
-            const SizedBox(height: AppSpacing.lg),
-            const XfxNavRow(
+            const SizedBox(height: AppSpacing.md),
+            const SecurityInfoCard(
+              icon: Icons.tips_and_updates_outlined,
+              tone: SecurityBadgeTone.warning,
               title: 'What to do next',
-              subtitle: 'Upload a clear photo showing the whole document.',
-              showDivider: false,
+              body: 'Upload a clear photo showing the whole document.',
             ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
             Text(
               'Your previous submission remains in the verification history.',
               style: typography.bodyMuted,
@@ -805,6 +942,7 @@ class KycRejectedScreen extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       ),
@@ -819,21 +957,23 @@ class KycResubmissionScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<SecurityAccountViewModel>();
-    final typography = context.typography;
+    final colors = context.colors;
     final docType = vm.selectedDocumentType;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Resubmit your document', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Replace the image identified in your review.',
-              style: typography.bodyMuted,
+            const SecurityHeroCard(
+              icon: Icons.upload_file_outlined,
+              title: 'Resubmit your document',
+              subtitle: 'Replace the image identified in your review.',
+              statusLabel: 'Action needed',
+              statusTone: XfxBadgeTone.warning,
             ),
             const SizedBox(height: AppSpacing.lg),
             if (vm.kycRecord?.rejectionReason != null) ...[
@@ -854,6 +994,7 @@ class KycResubmissionScreen extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       ),
@@ -868,47 +1009,44 @@ class KycUploadErrorScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<SecurityAccountViewModel>();
-    final typography = context.typography;
+    final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Couldn\'t upload document', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Check the file and try again.',
-              style: typography.bodyMuted,
+            const SecurityHeroCard(
+              icon: Icons.cloud_off_outlined,
+              title: 'Couldn\'t upload document',
+              subtitle: 'Check the file and try again.',
+              statusLabel: 'Upload failed',
+              statusTone: XfxBadgeTone.error,
             ),
             const SizedBox(height: AppSpacing.lg),
-            XfxCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Upload failed', style: typography.cardTitle),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    vm.actionError?.message ??
-                        'The file could not be processed. Use a supported image within the configured size limit.',
-                    style: typography.bodyMuted,
-                  ),
-                ],
-              ),
+            SecurityInfoCard(
+              icon: Icons.error_outline_rounded,
+              tone: SecurityBadgeTone.error,
+              title: 'Upload failed',
+              body: vm.actionError?.message ??
+                  'The file could not be processed. Use a supported image within the configured size limit.',
             ),
-            const SizedBox(height: AppSpacing.lg),
-            const XfxNavRow(
+            const SizedBox(height: AppSpacing.md),
+            const SecurityInfoCard(
+              icon: Icons.bookmark_added_outlined,
+              tone: SecurityBadgeTone.primary,
               title: 'Your details are saved',
-              subtitle: 'You can retry without restarting verification.',
-              showDivider: false,
+              body: 'You can retry without restarting verification.',
             ),
             const SizedBox(height: AppSpacing.xl),
             XfxButton(
               label: 'Try upload again',
               onPressed: () => Navigator.of(context).pop(),
             ),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       ),

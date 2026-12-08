@@ -44,13 +44,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
+    final colors = context.colors;
 
     return AnimatedBuilder(
       animation: widget.viewModel,
       builder: (context, _) {
         final vm = widget.viewModel;
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: XfxAppBar(
             showBrandTitle: true,
             onBack: widget.onBack,
@@ -62,26 +63,37 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Reset your password', style: typography.pageTitle),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Enter your registered email to receive reset instructions.',
-                    style: typography.bodyMuted,
+                  const AuthHeroHeader(
+                    icon: Icons.lock_reset_rounded,
+                    badgeLabel: 'Account recovery',
+                    emphasizedBadge: true,
+                    title: 'Reset your password',
+                    subtitle:
+                        'Enter your registered email to receive reset instructions.',
                   ),
-                  const SizedBox(height: AppSpacing.xl),
+                  const SizedBox(height: AppSpacing.lg),
                   if (vm.error != null) AuthErrorBanner(error: vm.error!),
-                  XfxTextField(
-                    label: 'Registered email',
-                    hint: 'Enter your registered email',
-                    controller: _emailCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    validator: AppValidators.email,
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  XfxButton(
-                    label: 'Send reset instructions',
-                    isLoading: vm.isLoading,
-                    onPressed: _submit,
+                  XfxCard(
+                    elevated: true,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        XfxTextField(
+                          label: 'Registered email',
+                          hint: 'Enter your registered email',
+                          controller: _emailCtrl,
+                          keyboardType: TextInputType.emailAddress,
+                          validator: AppValidators.email,
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        XfxButton(
+                          label: 'Send reset instructions',
+                          isLoading: vm.isLoading,
+                          onPressed: _submit,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -119,7 +131,7 @@ class ResetInstructionsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
+    final colors = context.colors;
 
     return AnimatedBuilder(
       animation: viewModel,
@@ -129,6 +141,7 @@ class ResetInstructionsScreen extends StatelessWidget {
             email.isEmpty ? 'your registered email' : maskEmailAddress(email);
 
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: XfxAppBar(
             showBrandTitle: true,
             onBack: onBack,
@@ -138,42 +151,40 @@ class ResetInstructionsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Check your email', style: typography.pageTitle),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'If this email is registered, instructions are on their way.',
-                  style: typography.bodyMuted,
+                const AuthHeroHeader(
+                  icon: Icons.forward_to_inbox_rounded,
+                  badgeLabel: 'Instructions sent',
+                  emphasizedBadge: true,
+                  title: 'Check your email',
+                  subtitle:
+                      'If this email is registered, instructions are on their way.',
                 ),
-                const SizedBox(height: AppSpacing.xl),
+                const SizedBox(height: AppSpacing.lg),
                 if (viewModel.error != null)
                   AuthErrorBanner(error: viewModel.error!),
-                XfxCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Sent to $masked', style: typography.cardTitle),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        'Use the reset link or enter the verification code.',
-                        style: typography.bodyMuted,
-                      ),
-                    ],
-                  ),
+                AuthInfoCard(
+                  icon: Icons.mark_email_unread_outlined,
+                  title: 'Sent to $masked',
+                  body: 'Use the reset link or enter the verification code.',
                 ),
-                const SizedBox(height: AppSpacing.xl),
-                XfxNavRow(
-                  title: 'Resend instructions',
-                  subtitle: viewModel.resendCooldownSeconds > 0
-                      ? 'Available after ${viewModel.resendCooldownSeconds} seconds'
-                      : 'Send reset email again',
-                  showDivider: false,
-                  onTap: viewModel.canResend ? () => _resend(context) : null,
-                ),
-                XfxNavRow(
-                  title: 'Use another email',
-                  subtitle: 'Return to password recovery',
-                  showDivider: false,
-                  onTap: viewModel.isLoading ? null : onUseAnotherEmail,
+                const SizedBox(height: AppSpacing.lg),
+                AuthActionListCard(
+                  items: [
+                    AuthActionRowItem(
+                      icon: Icons.refresh_rounded,
+                      title: 'Resend instructions',
+                      subtitle: viewModel.resendCooldownSeconds > 0
+                          ? 'Available after ${viewModel.resendCooldownSeconds} seconds'
+                          : 'Send reset email again',
+                      onTap: viewModel.canResend ? () => _resend(context) : null,
+                    ),
+                    AuthActionRowItem(
+                      icon: Icons.alternate_email_rounded,
+                      title: 'Use another email',
+                      subtitle: 'Return to password recovery',
+                      onTap: viewModel.isLoading ? null : onUseAnotherEmail,
+                    ),
+                  ],
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 XfxButton(
@@ -224,12 +235,13 @@ class _ResetCodeScreenState extends State<ResetCodeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
+    final colors = context.colors;
 
     return AnimatedBuilder(
       animation: widget.viewModel,
       builder: (context, _) {
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: XfxAppBar(
             showBrandTitle: true,
             onBack: widget.onBack,
@@ -241,28 +253,38 @@ class _ResetCodeScreenState extends State<ResetCodeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Verify it’s you', style: typography.pageTitle),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Enter the six-digit code from your reset email.',
-                    style: typography.bodyMuted,
+                  AuthHeroHeader(
+                    icon: Icons.pin_outlined,
+                    badgeLabel: 'Verify reset code',
+                    emphasizedBadge: true,
+                    title: 'Verify it’s you',
+                    subtitle: 'Enter the six-digit code from your reset email.',
+                    footer: AuthHeroPill(
+                      icon: Icons.schedule_rounded,
+                      label:
+                          'This code expires in ${formatCountdownMmSs(widget.viewModel.codeExpirySeconds)}.',
+                    ),
                   ),
-                  const SizedBox(height: AppSpacing.xl),
-                  XfxPinInput(
-                    controller: _codeCtrl,
-                    length: 6,
-                    label: 'Verification code',
-                    validator: (v) => AppValidators.otp(v, length: 6),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    'This code expires in ${formatCountdownMmSs(widget.viewModel.codeExpirySeconds)}.',
-                    style: typography.caption,
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  XfxButton(
-                    label: 'Verify code',
-                    onPressed: _verifyCode,
+                  const SizedBox(height: AppSpacing.lg),
+                  XfxCard(
+                    elevated: true,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        XfxPinInput(
+                          controller: _codeCtrl,
+                          length: 6,
+                          label: 'Verification code',
+                          validator: (v) => AppValidators.otp(v, length: 6),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        XfxButton(
+                          label: 'Verify code',
+                          onPressed: _verifyCode,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -321,13 +343,22 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
 
     Widget requirementRow(String text, bool met) {
       return Padding(
-        padding: const EdgeInsets.only(top: AppSpacing.xs),
+        padding: const EdgeInsets.only(top: AppSpacing.sm),
         child: Row(
           children: [
-            Icon(
-              Icons.check_rounded,
-              size: AppSpacing.iconXs,
-              color: met ? colors.success : colors.textMuted,
+            Container(
+              width: AppSpacing.iconMd,
+              height: AppSpacing.iconMd,
+              decoration: BoxDecoration(
+                color: met ? colors.successSurface : colors.surface,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                Icons.check_rounded,
+                size: AppSpacing.iconXs,
+                color: met ? colors.success : colors.textMuted,
+              ),
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
@@ -344,6 +375,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
     }
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: XfxAppBar(
         showBrandTitle: true,
         onBack: widget.onBack,
@@ -355,27 +387,44 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Create a new password', style: typography.pageTitle),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Choose a unique password you haven’t used before.',
-                style: typography.bodyMuted,
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              XfxTextField(
-                label: 'New password',
-                hint: 'Enter a new password',
-                controller: _passwordCtrl,
-                obscureText: true,
-                onChanged: (_) => setState(() {}),
-                validator: AppValidators.password,
+              const AuthHeroHeader(
+                icon: Icons.password_rounded,
+                badgeLabel: 'New credentials',
+                emphasizedBadge: true,
+                title: 'Create a new password',
+                subtitle: 'Choose a unique password you haven’t used before.',
               ),
               const SizedBox(height: AppSpacing.lg),
               XfxCard(
+                elevated: true,
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: XfxTextField(
+                  label: 'New password',
+                  hint: 'Enter a new password',
+                  controller: _passwordCtrl,
+                  obscureText: true,
+                  onChanged: (_) => setState(() {}),
+                  validator: AppValidators.password,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              XfxCard(
+                elevated: true,
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Password requirements', style: typography.cardTitle),
+                    Row(
+                      children: [
+                        const AuthIconBadge(icon: Icons.shield_outlined),
+                        const SizedBox(width: AppSpacing.md),
+                        Text(
+                          'Password requirements',
+                          style: typography.cardTitle,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
                     requirementRow('12 or more characters', hasLength),
                     requirementRow('Uppercase and lowercase letters', hasCases),
                     requirementRow(
@@ -442,10 +491,11 @@ class _ConfirmPasswordScreenState extends State<ConfirmPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
+    final colors = context.colors;
     final original = widget.viewModel.newPasswordDraft ?? '';
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: XfxAppBar(
         showBrandTitle: true,
         onBack: widget.onBack,
@@ -457,39 +507,43 @@ class _ConfirmPasswordScreenState extends State<ConfirmPasswordScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Confirm your password', style: typography.pageTitle),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Re-enter your new password.',
-                style: typography.bodyMuted,
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              XfxTextField(
-                label: 'Confirm new password',
-                hint: 'Re-enter your new password',
-                controller: _confirmCtrl,
-                obscureText: true,
-                validator: (v) => AppValidators.confirmPassword(v, original),
+              const AuthHeroHeader(
+                icon: Icons.verified_user_outlined,
+                badgeLabel: 'Final step',
+                emphasizedBadge: true,
+                title: 'Confirm your password',
+                subtitle: 'Re-enter your new password.',
               ),
               const SizedBox(height: AppSpacing.lg),
               XfxCard(
+                elevated: true,
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Sign-in protection', style: typography.cardTitle),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      'Your other sessions will be signed out after this update.',
-                      style: typography.bodyMuted,
+                    XfxTextField(
+                      label: 'Confirm new password',
+                      hint: 'Re-enter your new password',
+                      controller: _confirmCtrl,
+                      obscureText: true,
+                      validator: (v) =>
+                          AppValidators.confirmPassword(v, original),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    XfxButton(
+                      label: 'Update password',
+                      isLoading: _submitting,
+                      onPressed: _submit,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: AppSpacing.xl),
-              XfxButton(
-                label: 'Update password',
-                isLoading: _submitting,
-                onPressed: _submit,
+              const SizedBox(height: AppSpacing.lg),
+              const AuthInfoCard(
+                icon: Icons.devices_other_rounded,
+                title: 'Sign-in protection',
+                body:
+                    'Your other sessions will be signed out after this update.',
               ),
             ],
           ),
@@ -513,9 +567,9 @@ class ResetSuccessScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final typography = context.typography;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: XfxAppBar(
         showBrandTitle: true,
         showBack: onBack != null,
@@ -526,38 +580,21 @@ class ResetSuccessScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Your password is updated', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Your account is ready to access securely.',
-              style: typography.bodyMuted,
+            const AuthHeroHeader(
+              icon: Icons.check_circle_outline_rounded,
+              badgeLabel: 'Password updated',
+              emphasizedBadge: true,
+              title: 'Your password is updated',
+              subtitle: 'Your account is ready to access securely.',
             ),
-            const SizedBox(height: AppSpacing.xl),
-            XfxCard(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.check_rounded,
-                    size: AppSpacing.iconMd,
-                    color: colors.success,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Password changed', style: typography.cardTitle),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          'Sign in with your new password. Other sessions have been signed out.',
-                          style: typography.bodyMuted,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+            const SizedBox(height: AppSpacing.lg),
+            AuthInfoCard(
+              icon: Icons.check_rounded,
+              badgeBackground: colors.successSurface,
+              badgeIconColor: colors.success,
+              title: 'Password changed',
+              body:
+                  'Sign in with your new password. Other sessions have been signed out.',
             ),
             const SizedBox(height: AppSpacing.xl),
             XfxButton(

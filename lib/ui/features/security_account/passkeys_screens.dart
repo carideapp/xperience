@@ -5,6 +5,7 @@ import '../../../core/theme/theme.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
 import 'security_account_viewmodel.dart';
+import 'security_centre_screen.dart';
 
 /// Passkeys management screen.
 class PasskeysScreen extends StatelessWidget {
@@ -14,63 +15,71 @@ class PasskeysScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final vm = context.watch<SecurityAccountViewModel>();
     final typography = context.typography;
+    final colors = context.colors;
     final passkeyCount = vm.overview?.passkeyCount ?? 0;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Manage passkeys', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Use device authentication for secure sign-in.',
-              style: typography.bodyMuted,
+            SecurityHeroCard(
+              icon: Icons.fingerprint_rounded,
+              title: 'Manage passkeys',
+              subtitle: 'Use device authentication for secure sign-in.',
+              statusLabel: passkeyCount == 0
+                  ? 'No passkeys'
+                  : '$passkeyCount saved',
+              statusTone: passkeyCount > 0
+                  ? XfxBadgeTone.success
+                  : XfxBadgeTone.neutral,
             ),
             const SizedBox(height: AppSpacing.lg),
             if (passkeyCount == 0)
-              const XfxStateView(
-                kind: XfxStateKind.empty,
-                title: 'No passkeys saved',
-                message:
-                    'Add a passkey to sign in with Face ID, Touch ID, or your device screen lock.',
-                compact: true,
+              const XfxCard(
+                elevated: true,
+                padding: EdgeInsets.all(AppSpacing.lg),
+                child: XfxStateView(
+                  kind: XfxStateKind.empty,
+                  title: 'No passkeys saved',
+                  message:
+                      'Add a passkey to sign in with Face ID, Touch ID, or your device screen lock.',
+                  compact: true,
+                ),
               )
             else ...[
-              XfxCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '$passkeyCount saved ${passkeyCount == 1 ? 'passkey' : 'passkeys'}',
-                      style: typography.cardTitle,
-                    ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      'Registered for passwordless sign-in on your account',
-                      style: typography.bodyMuted,
-                    ),
-                  ],
-                ),
+              SecurityInfoCard(
+                icon: Icons.verified_user_outlined,
+                tone: SecurityBadgeTone.success,
+                title:
+                    '$passkeyCount saved ${passkeyCount == 1 ? 'passkey' : 'passkeys'}',
+                body: 'Registered for passwordless sign-in on your account',
               ),
               const SizedBox(height: AppSpacing.lg),
-              XfxNavRow(
-                title: 'Remove passkey',
-                subtitle: 'Requires additional verification',
-                showDivider: false,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ChangeNotifierProvider.value(
-                      value: vm,
-                      child: const RemovePasskeyScreen(),
+              SecuritySectionGroup(
+                title: 'Passkey actions',
+                items: [
+                  SecurityMenuItem(
+                    icon: Icons.delete_outline_rounded,
+                    tone: SecurityBadgeTone.error,
+                    title: 'Remove passkey',
+                    subtitle: 'Requires additional verification',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ChangeNotifierProvider.value(
+                          value: vm,
+                          child: const RemovePasskeyScreen(),
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
             ],
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
             Text(
               'Your biometric data never leaves your device.',
               style: typography.bodyMuted,
@@ -78,6 +87,7 @@ class PasskeysScreen extends StatelessWidget {
             const SizedBox(height: AppSpacing.xl),
             XfxButton(
               label: 'Add passkey',
+              icon: Icons.add_rounded,
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => ChangeNotifierProvider.value(
@@ -87,6 +97,7 @@ class PasskeysScreen extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       ),
@@ -109,33 +120,31 @@ class _AddPasskeyScreenState extends State<AddPasskeyScreen> {
   Widget build(BuildContext context) {
     final vm = context.watch<SecurityAccountViewModel>();
     final typography = context.typography;
+    final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Add a passkey', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Save a new passkey with your device or password manager.',
-              style: typography.bodyMuted,
+            const SecurityHeroCard(
+              icon: Icons.fingerprint_rounded,
+              title: 'Add a passkey',
+              subtitle:
+                  'Save a new passkey with your device or password manager.',
+              statusLabel: 'Device auth',
+              statusTone: XfxBadgeTone.success,
             ),
             const SizedBox(height: AppSpacing.lg),
-            XfxCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Protected by your device', style: typography.cardTitle),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Confirm with Face ID, Touch ID or your device screen lock.',
-                    style: typography.bodyMuted,
-                  ),
-                ],
-              ),
+            const SecurityInfoCard(
+              icon: Icons.phonelink_lock_outlined,
+              tone: SecurityBadgeTone.primary,
+              title: 'Protected by your device',
+              body:
+                  'Confirm with Face ID, Touch ID or your device screen lock.',
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
@@ -176,6 +185,7 @@ class _AddPasskeyScreenState extends State<AddPasskeyScreen> {
               variant: XfxButtonVariant.secondary,
               onPressed: () => Navigator.of(context).pop(),
             ),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       ),
@@ -189,54 +199,37 @@ class PasskeyAddedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
     final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true, showBack: false),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Passkey added', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Your new passkey is ready for sign-in.',
-              style: typography.bodyMuted,
+            const SecurityHeroCard(
+              icon: Icons.check_circle_outline_rounded,
+              title: 'Passkey added',
+              subtitle: 'Your new passkey is ready for sign-in.',
+              statusLabel: 'Active',
+              statusTone: XfxBadgeTone.success,
             ),
             const SizedBox(height: AppSpacing.lg),
-            XfxCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.check_rounded,
-                        size: AppSpacing.iconSm,
-                        color: colors.success,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Text(
-                        'Device authentication enabled',
-                        style: typography.cardTitle,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'You can manage or remove this passkey from Security Centre.',
-                    style: typography.bodyMuted,
-                  ),
-                ],
-              ),
+            const SecurityInfoCard(
+              icon: Icons.fingerprint_rounded,
+              tone: SecurityBadgeTone.success,
+              title: 'Device authentication enabled',
+              body:
+                  'You can manage or remove this passkey from Security Centre.',
             ),
             const SizedBox(height: AppSpacing.xl),
             XfxButton(
               label: 'Back to passkeys',
               onPressed: () => Navigator.of(context).pop(),
             ),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       ),
@@ -265,9 +258,10 @@ class _RemovePasskeyScreenState extends State<RemovePasskeyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
+    final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
@@ -276,32 +270,31 @@ class _RemovePasskeyScreenState extends State<RemovePasskeyScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Remove this passkey?', style: typography.pageTitle),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Verify this security change.',
-                style: typography.bodyMuted,
+              const SecurityHeroCard(
+                icon: Icons.delete_outline_rounded,
+                title: 'Remove this passkey?',
+                subtitle: 'Verify this security change.',
+                statusLabel: 'Verification',
+                statusTone: XfxBadgeTone.warning,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              const SecurityInfoCard(
+                icon: Icons.warning_amber_rounded,
+                tone: SecurityBadgeTone.warning,
+                title: 'Saved passkey',
+                body:
+                    'Make sure another sign-in method is available before removal.',
               ),
               const SizedBox(height: AppSpacing.lg),
               XfxCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Saved passkey', style: typography.cardTitle),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      'Make sure another sign-in method is available before removal.',
-                      style: typography.bodyMuted,
-                    ),
-                  ],
+                elevated: true,
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: XfxPinInput(
+                  controller: _codeCtrl,
+                  length: 6,
+                  label: 'Authenticator code',
+                  validator: (v) => AppValidators.otp(v, length: 6),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              XfxPinInput(
-                controller: _codeCtrl,
-                length: 6,
-                label: 'Authenticator code',
-                validator: (v) => AppValidators.otp(v, length: 6),
               ),
               if (_unavailableNotice) ...[
                 const SizedBox(height: AppSpacing.md),
@@ -325,6 +318,7 @@ class _RemovePasskeyScreenState extends State<RemovePasskeyScreen> {
                 variant: XfxButtonVariant.secondary,
                 onPressed: () => Navigator.of(context).pop(),
               ),
+              const SizedBox(height: AppSpacing.lg),
             ],
           ),
         ),

@@ -1,3 +1,4 @@
-export * from './TransactionsPage';
-export * from './DepositsPage';
-export * from './WithdrawalsPage';
+export { DepositsPage } from './DepositsPage';
+export { TransactionsPage } from './TransactionsPage';
+export { WithdrawalsHubPage } from './WithdrawalsHubPage';
+export { WithdrawalsPage } from './WithdrawalsPage';

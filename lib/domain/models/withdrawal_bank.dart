@@ -5,6 +5,8 @@ import '../../core/utils/formatters.dart';
 enum WithdrawalType {
   profit,
   capital,
+  directReferral,
+  profitShare,
 }
 
 enum WithdrawalStatus {
@@ -156,4 +158,20 @@ class BankAccount extends Equatable {
         isDefault,
         isVerified,
       ];
+}
+
+/// Supported payout bank returned dynamically by the payment provider.
+class BankDirectoryEntry extends Equatable {
+  const BankDirectoryEntry({
+    required this.code,
+    required this.name,
+    required this.currency,
+  });
+
+  final String code;
+  final String name;
+  final AppCurrency currency;
+
+  @override
+  List<Object?> get props => [code, name, currency];
 }

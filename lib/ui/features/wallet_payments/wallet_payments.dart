@@ -3,6 +3,8 @@ export 'deposit_details_screen.dart';
 export 'deposit_review_screen.dart';
 export 'deposit_sheets.dart';
 export 'deposit_status_screen.dart';
+export 'ngn_bank_transfer_screen.dart';
+export 'ngn_virtual_account_screen.dart';
 export 'transaction_details_screen.dart';
 export 'transaction_filters_sheet.dart';
 export 'wallet_formatters.dart';

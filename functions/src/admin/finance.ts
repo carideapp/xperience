@@ -8,6 +8,25 @@ import {
 } from '../utils/helpers';
 import { buildTransactionalEmailHtml, sendResendEmailSafe } from '../notifications/resend';
 import { requireAdminPermission, toIso, writeAdminAuditLog } from './rbac';
+import {
+  applyWalletPayoutComplete,
+  applyWalletRejectionRefund,
+  buildInitialReferralWallet,
+  normalizeReferralBucket,
+} from '../referrals/referralLogic';
+
+type WithdrawalRecordType = 'profit' | 'capital' | 'direct_referral' | 'profit_share';
+
+function normalizeWithdrawalType(raw: unknown): WithdrawalRecordType {
+  if (
+    raw === 'capital' ||
+    raw === 'direct_referral' ||
+    raw === 'profit_share'
+  ) {
+    return raw;
+  }
+  return 'profit';
+}
 
 export type WithdrawalAdminAction = 'under_review' | 'approve' | 'reject' | 'processing' | 'paid';
 
@@ -213,26 +232,62 @@ export const adminListWithdrawals = onCall(async (request) => {
     status?: string;
     type?: string;
     currency?: string;
+    fromDate?: string;
+    toDate?: string;
   };
+
+  const fromMs = params.fromDate ? Date.parse(params.fromDate) : Number.NaN;
+  const toMs = params.toDate ? Date.parse(params.toDate) : Number.NaN;
 
   const [wdSnap, userNames] = await Promise.all([
     db.collection('withdrawals').orderBy('requestedAt', 'desc').get(),
     getUserNamesMap(),
   ]);
 
+  const bankIds = new Set<string>();
+  for (const doc of wdSnap.docs) {
+    const bankAccountId = doc.data().bankAccountId;
+    if (typeof bankAccountId === 'string' && bankAccountId.trim().length > 0) {
+      bankIds.add(bankAccountId.trim());
+    }
+  }
+
+  const bankDetailsMap = new Map<
+    string,
+    { bankName: string; accountNumber: string; accountName: string; bankCode: string }
+  >();
+
+  if (bankIds.size > 0) {
+    const refs = Array.from(bankIds).map((id) => db.collection('bank_accounts').doc(id));
+    const bankSnaps = await db.getAll(...refs);
+    for (const snap of bankSnaps) {
+      if (!snap.exists) continue;
+      const b = snap.data()!;
+      bankDetailsMap.set(snap.id, {
+        bankName: String(b.bankName ?? ''),
+        accountNumber: String(b.accountNumber ?? ''),
+        accountName: String(b.accountName ?? ''),
+        bankCode: String(b.bankCode ?? ''),
+      });
+    }
+  }
+
   const items = wdSnap.docs
     .map((doc) => {
       const d = doc.data();
+      const bankAccountId =
+        typeof d.bankAccountId === 'string' ? d.bankAccountId.trim() : '';
       return {
         id: doc.id,
         reference: String(d.reference ?? doc.id),
         userId: String(d.userId ?? ''),
         investorName: userNames.get(String(d.userId ?? '')) ?? undefined,
-        type: (d.type === 'capital' ? 'capital' : 'profit') as 'profit' | 'capital',
+        type: normalizeWithdrawalType(d.type),
         currency: (String(d.currency ?? 'NGN').toUpperCase() === 'USD' ? 'USD' : 'NGN') as 'NGN' | 'USD',
         amount: Number(d.amount ?? 0),
         status: String(d.status ?? ''),
         destinationSummary: String(d.destinationSummary ?? ''),
+        bankDetails: bankAccountId ? bankDetailsMap.get(bankAccountId) ?? null : null,
         requestedAt: toIso(d.requestedAt),
         paidAt: toIso(d.paidAt),
         rejectionReason: (d.rejectionReason as string | null) ?? null,
@@ -243,6 +298,12 @@ export const adminListWithdrawals = onCall(async (request) => {
       if (params.status && item.status !== params.status) return false;
       if (params.type && item.type !== params.type) return false;
       if (params.currency && item.currency !== params.currency.toUpperCase()) return false;
+      if (!Number.isNaN(fromMs) && item.requestedAt) {
+        if (Date.parse(item.requestedAt) < fromMs) return false;
+      }
+      if (!Number.isNaN(toMs) && item.requestedAt) {
+        if (Date.parse(item.requestedAt) > toMs) return false;
+      }
       return true;
     });
 
@@ -294,14 +355,21 @@ export const adminProcessWithdrawal = onCall(
       const userId = String(wd.userId ?? '');
       const reference = String(wd.reference ?? withdrawalId);
       const currency = (String(wd.currency ?? 'NGN').toUpperCase() === 'USD' ? 'USD' : 'NGN') as 'NGN' | 'USD';
-      const withdrawalType = (wd.type === 'capital' ? 'capital' : 'profit') as 'profit' | 'capital';
+      const withdrawalType = normalizeWithdrawalType(wd.type);
+      const isReferralWithdrawal =
+        withdrawalType === 'direct_referral' || withdrawalType === 'profit_share';
       const amount = roundMoney(Number(wd.amount ?? 0));
       const destinationSummary = String(wd.destinationSummary ?? '');
 
       const walletRef = db.collection('wallets').doc(userId);
+      const referralWalletRef = db.collection('referral_wallets').doc(userId);
       const txRef = db.collection('wallet_transactions').doc(reference);
-      const walletSnap = await trx.get(walletRef);
-      const txSnap = await trx.get(txRef);
+
+      const [walletSnap, txSnap, referralWalletSnap] = await Promise.all([
+        isReferralWithdrawal ? Promise.resolve(null) : trx.get(walletRef),
+        trx.get(txRef),
+        isReferralWithdrawal ? trx.get(referralWalletRef) : Promise.resolve(null),
+      ]);
 
       let invRef: FirebaseFirestore.DocumentReference | null = null;
       let invSnap: FirebaseFirestore.DocumentSnapshot | null = null;
@@ -342,59 +410,147 @@ export const adminProcessWithdrawal = onCall(
 
       trx.update(wdRef, wdUpdate);
 
-      const pendingField = currency === 'NGN' ? 'pendingWithdrawalsNgn' : 'pendingWithdrawalsUsd';
-      const eligibleField = currency === 'NGN' ? 'eligibleProfitNgn' : 'eligibleProfitUsd';
-      const allocatedField = currency === 'NGN' ? 'allocatedCapitalNgn' : 'allocatedCapitalUsd';
+      if (isReferralWithdrawal) {
+        const bucketKey =
+          withdrawalType === 'direct_referral' ? 'directReferral' : 'profitShare';
+        const baseRefWallet =
+          referralWalletSnap && referralWalletSnap.exists
+            ? referralWalletSnap.data()!
+            : buildInitialReferralWallet(userId, nowTs);
+        const currentDirect = normalizeReferralBucket(baseRefWallet.directReferral);
+        const currentProfitShare = normalizeReferralBucket(baseRefWallet.profitShare);
+        const targetBucket =
+          bucketKey === 'directReferral' ? currentDirect : currentProfitShare;
 
-      if (nextStatus === 'rejected') {
-        const w = walletSnap.exists ? walletSnap.data()! : {};
-        const inv = invSnap?.exists ? invSnap.data()! : null;
-        const refund = computeWithdrawalRejectionRefund({
-          type: withdrawalType,
-          currency,
-          amount,
-          pendingWithdrawals: Number(w[pendingField] ?? 0),
-          eligibleProfit: Number(w[eligibleField] ?? 0),
-          allocatedCapital: Number(w[allocatedField] ?? 0),
-          eligibleCapitalRemaining: inv ? Number(inv.eligibleCapitalRemaining ?? 0) : undefined,
-          initialCapital: inv ? Number(inv.initialCapital ?? 0) : undefined,
-        });
+        if (nextStatus === 'rejected') {
+          const refundedBucket = applyWalletRejectionRefund(targetBucket, currency, amount);
+          trx.set(
+            referralWalletRef,
+            {
+              userId,
+              directReferral:
+                bucketKey === 'directReferral' ? refundedBucket : currentDirect,
+              profitShare:
+                bucketKey === 'profitShare' ? refundedBucket : currentProfitShare,
+              updatedAt: nowTs,
+            },
+            { merge: true }
+          );
 
-        const walletUpdate: Record<string, unknown> = {
-          [pendingField]: refund.nextPendingWithdrawals,
-          updatedAt: nowTs,
-        };
-        if (withdrawalType === 'profit') {
-          walletUpdate[eligibleField] = refund.nextEligibleProfit;
-        } else {
-          walletUpdate[allocatedField] = refund.nextAllocatedCapital;
-          if (invRef && inv && refund.nextEligibleCapitalRemaining !== null) {
-            trx.update(invRef, {
-              eligibleCapitalRemaining: refund.nextEligibleCapitalRemaining,
-              status: refund.nextInvestmentStatus,
+          if (txSnap.exists) {
+            trx.update(txRef, { status: 'failed', updatedAt: nowTs });
+          }
+
+          trx.set(
+            db.collection('referral_wallet_transactions').doc(`${reference}_refunded`),
+            {
+              userId,
+              walletType: withdrawalType,
+              kind: 'withdrawal_refunded',
+              currency,
+              amount,
+              status: 'failed',
+              reference: `${reference}_refunded`,
+              withdrawalId,
+              reason,
+              description: `Withdrawal rejected & refunded (${reason})`,
+              createdAt: nowTs,
+            }
+          );
+        } else if (nextStatus === 'paid') {
+          const paidBucket = applyWalletPayoutComplete(targetBucket, currency, amount);
+          trx.set(
+            referralWalletRef,
+            {
+              userId,
+              directReferral:
+                bucketKey === 'directReferral' ? paidBucket : currentDirect,
+              profitShare:
+                bucketKey === 'profitShare' ? paidBucket : currentProfitShare,
+              updatedAt: nowTs,
+            },
+            { merge: true }
+          );
+
+          if (txSnap.exists) {
+            trx.update(txRef, {
+              status: 'successful',
               updatedAt: nowTs,
             });
           }
-        }
-        trx.set(walletRef, walletUpdate, { merge: true });
 
-        if (txSnap.exists) {
-          trx.update(txRef, { status: 'failed', updatedAt: nowTs });
+          trx.set(
+            db.collection('referral_wallet_transactions').doc(`${reference}_paid`),
+            {
+              userId,
+              walletType: withdrawalType,
+              kind: 'withdrawal_paid',
+              currency,
+              amount,
+              status: 'completed',
+              reference: `${reference}_paid`,
+              withdrawalId,
+              payoutReference: payoutReference || reference,
+              description: `Withdrawal paid to ${destinationSummary}`,
+              createdAt: nowTs,
+            }
+          );
         }
-      } else if (nextStatus === 'paid') {
-        trx.set(
-          walletRef,
-          {
-            [pendingField]: FieldValue.increment(-amount),
-            updatedAt: nowTs,
-          },
-          { merge: true }
-        );
-        if (txSnap.exists) {
-          trx.update(txRef, {
-            status: 'successful',
-            updatedAt: nowTs,
+      } else {
+        const pendingField = currency === 'NGN' ? 'pendingWithdrawalsNgn' : 'pendingWithdrawalsUsd';
+        const eligibleField = currency === 'NGN' ? 'eligibleProfitNgn' : 'eligibleProfitUsd';
+        const allocatedField = currency === 'NGN' ? 'allocatedCapitalNgn' : 'allocatedCapitalUsd';
+
+        if (nextStatus === 'rejected') {
+          const w = walletSnap && walletSnap.exists ? walletSnap.data()! : {};
+          const inv = invSnap?.exists ? invSnap.data()! : null;
+          const refund = computeWithdrawalRejectionRefund({
+            type: withdrawalType,
+            currency,
+            amount,
+            pendingWithdrawals: Number(w[pendingField] ?? 0),
+            eligibleProfit: Number(w[eligibleField] ?? 0),
+            allocatedCapital: Number(w[allocatedField] ?? 0),
+            eligibleCapitalRemaining: inv ? Number(inv.eligibleCapitalRemaining ?? 0) : undefined,
+            initialCapital: inv ? Number(inv.initialCapital ?? 0) : undefined,
           });
+
+          const walletUpdate: Record<string, unknown> = {
+            [pendingField]: refund.nextPendingWithdrawals,
+            updatedAt: nowTs,
+          };
+          if (withdrawalType === 'profit') {
+            walletUpdate[eligibleField] = refund.nextEligibleProfit;
+          } else {
+            walletUpdate[allocatedField] = refund.nextAllocatedCapital;
+            if (invRef && inv && refund.nextEligibleCapitalRemaining !== null) {
+              trx.update(invRef, {
+                eligibleCapitalRemaining: refund.nextEligibleCapitalRemaining,
+                status: refund.nextInvestmentStatus,
+                updatedAt: nowTs,
+              });
+            }
+          }
+          trx.set(walletRef, walletUpdate, { merge: true });
+
+          if (txSnap.exists) {
+            trx.update(txRef, { status: 'failed', updatedAt: nowTs });
+          }
+        } else if (nextStatus === 'paid') {
+          trx.set(
+            walletRef,
+            {
+              [pendingField]: FieldValue.increment(-amount),
+              updatedAt: nowTs,
+            },
+            { merge: true }
+          );
+          if (txSnap.exists) {
+            trx.update(txRef, {
+              status: 'successful',
+              updatedAt: nowTs,
+            });
+          }
         }
       }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:local_auth/local_auth.dart';
 
@@ -360,6 +361,42 @@ class SecurityAccountViewModel extends ChangeNotifier {
         notifyListeners();
       }
       return authenticated;
+    } on LocalAuthException catch (e) {
+      if (e.code == LocalAuthExceptionCode.userCanceled ||
+          e.code == LocalAuthExceptionCode.systemCanceled ||
+          e.code == LocalAuthExceptionCode.userRequestedFallback) {
+        notifyListeners();
+        return false;
+      }
+      final message = switch (e.code) {
+        LocalAuthExceptionCode.noBiometricsEnrolled ||
+        LocalAuthExceptionCode.noCredentialsSet =>
+          'No screen lock or biometrics are set up on this device. Enable a PIN, pattern, or biometric lock in device settings and try again.',
+        LocalAuthExceptionCode.noBiometricHardware ||
+        LocalAuthExceptionCode.biometricHardwareTemporarilyUnavailable =>
+          'Biometric hardware is currently unavailable on this device.',
+        LocalAuthExceptionCode.temporaryLockout ||
+        LocalAuthExceptionCode.biometricLockout =>
+          'Too many failed attempts. Unlock your device with your passcode and try again later.',
+        _ =>
+          e.description ??
+              'Device authentication could not be completed. Please try again.',
+      };
+      _actionError = AppException(
+        kind: AppErrorKind.unconfigured,
+        message: message,
+      );
+      notifyListeners();
+      return false;
+    } on PlatformException catch (e) {
+      _actionError = AppException(
+        kind: AppErrorKind.unconfigured,
+        message: e.message?.trim().isNotEmpty == true
+            ? e.message!.trim()
+            : 'Device authentication is unavailable on this device.',
+      );
+      notifyListeners();
+      return false;
     } catch (e) {
       _actionError = AppException.from(e);
       notifyListeners();

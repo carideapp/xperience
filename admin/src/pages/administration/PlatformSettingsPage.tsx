@@ -49,6 +49,7 @@ export function PlatformSettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ tone: 'success' | 'error' | 'info' | 'warning'; message: string } | null>(null);
 
+  const [paymentProviderConfigured, setPaymentProviderConfigured] = useState(false);
   const [ngnEnabled, setNgnEnabled] = useState(false);
   const [usdEnabled, setUsdEnabled] = useState(false);
   const [enabledMethods, setEnabledMethods] = useState<string[]>([]);
@@ -59,12 +60,17 @@ export function PlatformSettingsPage() {
   const [endMinute, setEndMinute] = useState('');
   const [minWithdrawalNgn, setMinWithdrawalNgn] = useState('');
   const [minWithdrawalUsd, setMinWithdrawalUsd] = useState('');
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [maintenanceMessage, setMaintenanceMessage] = useState('');
+  const [supportEmail, setSupportEmail] = useState('');
+  const [supportPhone, setSupportPhone] = useState('');
 
   const [validationError, setValidationError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const hydrateForm = (rec: PlatformSettingsRecord | null) => {
+    setPaymentProviderConfigured(rec?.paymentProviderConfigured ?? false);
     setNgnEnabled(rec?.ngnEnabled ?? false);
     setUsdEnabled(rec?.usdEnabled ?? false);
     setEnabledMethods(rec?.enabledPaymentMethods ?? []);
@@ -75,6 +81,10 @@ export function PlatformSettingsPage() {
     setEndMinute(rec?.saturdayWindowEndMinute !== null && rec?.saturdayWindowEndMinute !== undefined ? String(rec.saturdayWindowEndMinute) : '');
     setMinWithdrawalNgn(rec?.minWithdrawalNgn !== null && rec?.minWithdrawalNgn !== undefined ? String(rec.minWithdrawalNgn) : '');
     setMinWithdrawalUsd(rec?.minWithdrawalUsd !== null && rec?.minWithdrawalUsd !== undefined ? String(rec.minWithdrawalUsd) : '');
+    setMaintenanceMode(rec?.maintenanceMode ?? false);
+    setMaintenanceMessage(rec?.maintenanceMessage ?? '');
+    setSupportEmail(rec?.supportEmail ?? '');
+    setSupportPhone(rec?.supportPhone ?? '');
   };
 
   const loadSettings = useCallback(async () => {
@@ -110,7 +120,7 @@ export function PlatformSettingsPage() {
     const minUsd = parseNullableNumber(minWithdrawalUsd);
 
     return {
-      paymentProviderConfigured: settings?.paymentProviderConfigured ?? false,
+      paymentProviderConfigured,
       ngnEnabled,
       usdEnabled,
       enabledPaymentMethods: enabledMethods,
@@ -121,6 +131,10 @@ export function PlatformSettingsPage() {
       saturdayWindowEndMinute: eMin,
       minWithdrawalNgn: minNgn,
       minWithdrawalUsd: minUsd,
+      maintenanceMode,
+      maintenanceMessage: maintenanceMessage.trim() || null,
+      supportEmail: supportEmail.trim().toLowerCase() || null,
+      supportPhone: supportPhone.trim() || null,
     };
   };
 
@@ -190,6 +204,19 @@ export function PlatformSettingsPage() {
       (payload.minWithdrawalUsd !== null && (Number.isNaN(payload.minWithdrawalUsd) || payload.minWithdrawalUsd < 0))
     ) {
       setValidationError('Minimum withdrawal limits must be 0 or greater (or blank if unconfigured).');
+      return;
+    }
+
+    if (
+      payload.supportEmail !== null &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.supportEmail)
+    ) {
+      setValidationError('Support email must be a valid email address (or blank).');
+      return;
+    }
+
+    if (payload.maintenanceMessage !== null && payload.maintenanceMessage.length > 500) {
+      setValidationError('Maintenance message must be 500 characters or fewer.');
       return;
     }
 
@@ -287,6 +314,19 @@ export function PlatformSettingsPage() {
           <div className="two-col-grid">
             <div className="card-elevated form-stack">
               <h3 className="section-title">Currencies &amp; Payment Methods</h3>
+              <label className="toolbar-group" style={{ cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={paymentProviderConfigured}
+                  onChange={(e) => setPaymentProviderConfigured(e.target.checked)}
+                  disabled={!canManage}
+                />
+                <span>Enable Live Payment Provider (Flutterwave)</span>
+              </label>
+              <span className="field-hint">
+                Turn ON only after confirming Flutterwave shows configured in Providers &amp; Alerts.
+              </span>
+
               <label className="toolbar-group" style={{ cursor: 'pointer' }}>
                 <input
                   type="checkbox"
@@ -428,6 +468,62 @@ export function PlatformSettingsPage() {
                   placeholder="Not configured"
                   value={endMinute}
                   onChange={(e) => setEndMinute(e.target.value)}
+                  disabled={!canManage}
+                />
+              </FormField>
+            </div>
+          </div>
+
+          <div className="card-elevated form-stack">
+            <h3 className="section-title">Maintenance Mode &amp; Support Contacts</h3>
+            <p className="page-subtitle">
+              Enable maintenance mode to display a service notice to investors. Configure official support contact details shown across client apps.
+            </p>
+            <label className="toolbar-group" style={{ cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={maintenanceMode}
+                onChange={(e) => setMaintenanceMode(e.target.checked)}
+                disabled={!canManage}
+              />
+              <span>Enable Platform Maintenance Mode</span>
+            </label>
+
+            <FormField label="Maintenance Banner Message (optional, max 500 chars)" htmlFor="settings-maint-msg">
+              <textarea
+                id="settings-maint-msg"
+                className="field-textarea"
+                rows={2}
+                maxLength={500}
+                placeholder="e.g. Scheduled platform maintenance is underway. Withdrawals and deposits will resume shortly."
+                value={maintenanceMessage}
+                onChange={(e) => setMaintenanceMessage(e.target.value)}
+                disabled={!canManage}
+              />
+            </FormField>
+
+            <div className="form-grid">
+              <FormField label="Support Email (optional)" htmlFor="settings-support-email">
+                <input
+                  id="settings-support-email"
+                  type="email"
+                  className="field-input"
+                  placeholder="support@xperiencefx.com"
+                  value={supportEmail}
+                  onChange={(e) => setSupportEmail(e.target.value)}
+                  disabled={!canManage}
+                />
+              </FormField>
+
+              <FormField label="Support Phone (optional)" htmlFor="settings-support-phone">
+                <input
+                  id="settings-support-phone"
+                  type="tel"
+                  className="field-input"
+                  maxLength={40}
+                  placeholder="+234 ..."
+                  value={supportPhone}
+                  onChange={(e) => setSupportPhone(e.target.value)}
                   disabled={!canManage}
                 />
               </FormField>

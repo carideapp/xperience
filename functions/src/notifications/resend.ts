@@ -1,5 +1,11 @@
-import { HttpsError } from 'firebase-functions/v2/https';
+import * as crypto from 'crypto';
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { auth, db, Timestamp } from '../config/firebase';
 import { getSecretValue, resendApiKey, resendFromEmail } from '../config/secrets';
+import { hashSecret, requireAuth, verifyHashedSecret, writeAuditLog } from '../utils/helpers';
+
+const EMAIL_OTP_TTL_MS = 10 * 60 * 1000;
+const MAX_EMAIL_OTP_ATTEMPTS = 5;
 
 export interface EmailPayload {
   to: string;
@@ -95,3 +101,184 @@ export function buildTransactionalEmailHtml(params: {
     </div>
   `.trim();
 }
+
+export async function createAndSendEmailOtpChallenge(params: {
+  uid: string;
+  email: string;
+  firstName?: string;
+  purpose: 'email_verification' | 'email_change';
+}): Promise<{ challengeId: string; expiresAt: string }> {
+  const cleanEmail = params.email.trim().toLowerCase();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new HttpsError('invalid-argument', 'Please provide a valid email address.');
+  }
+
+  const otpCode = String(crypto.randomInt(100000, 999999));
+  const otpHash = hashSecret(otpCode);
+  const expiresAt = new Date(Date.now() + EMAIL_OTP_TTL_MS);
+
+  const greetingName = params.firstName?.trim() || 'Investor';
+  const html = buildTransactionalEmailHtml({
+    heading: 'Verify Your Email Address',
+    greeting: `Hello ${greetingName},`,
+    bodyLines: [
+      'Use the 6-digit verification code below to verify your XperienceFx email address:',
+      `<div style="margin:18px 0;padding:16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;text-align:center;font-size:28px;font-weight:700;letter-spacing:6px;color:#0f172a;">${otpCode}</div>`,
+      'This code expires in 10 minutes. Do not share this code with anyone.',
+    ],
+  });
+
+  // Send email first so missing Resend secrets fail before persisting challenge.
+  await sendResendEmail({
+    to: cleanEmail,
+    subject: `${otpCode} is your XperienceFx verification code`,
+    html,
+    text: `Your XperienceFx email verification code is ${otpCode}. It expires in 10 minutes. Do not share this code.`,
+  });
+
+  const challengeRef = db.collection('otp_challenges').doc();
+  await challengeRef.set({
+    userId: params.uid,
+    channel: 'email',
+    purpose: params.purpose,
+    target: cleanEmail,
+    otpHash,
+    attempts: 0,
+    used: false,
+    createdAt: Timestamp.now(),
+    expiresAt: Timestamp.fromDate(expiresAt),
+  });
+
+  return {
+    challengeId: challengeRef.id,
+    expiresAt: expiresAt.toISOString(),
+  };
+}
+
+export const sendEmailOtp = onCall(
+  { secrets: [resendApiKey, resendFromEmail] },
+  async (request) => {
+    const uid = requireAuth(request);
+    const data = (request.data ?? {}) as { email?: string; purpose?: string };
+
+    const [authUser, userSnap] = await Promise.all([
+      auth.getUser(uid),
+      db.collection('users').doc(uid).get(),
+    ]);
+    const userData = userSnap.data();
+    const targetEmail =
+      data.email?.trim() ||
+      (userData?.email as string | undefined) ||
+      authUser.email ||
+      '';
+
+    if (!targetEmail) {
+      throw new HttpsError('invalid-argument', 'Email address is required.');
+    }
+
+    const purpose = data.purpose === 'email_change' ? 'email_change' : 'email_verification';
+    return createAndSendEmailOtpChallenge({
+      uid,
+      email: targetEmail,
+      firstName: (userData?.firstName as string | undefined) || authUser.displayName || undefined,
+      purpose,
+    });
+  }
+);
+
+export const verifyEmailOtp = onCall(async (request) => {
+  const uid = requireAuth(request);
+  const data = (request.data ?? {}) as { otpCode?: string; challengeId?: string };
+  const otpCode = data.otpCode?.trim();
+
+  if (!otpCode || !/^\d{6}$/.test(otpCode)) {
+    throw new HttpsError('invalid-argument', 'Enter a valid 6-digit verification code.');
+  }
+
+  let challengeSnap: FirebaseFirestore.DocumentSnapshot;
+  if (data.challengeId) {
+    challengeSnap = await db.collection('otp_challenges').doc(data.challengeId).get();
+  } else {
+    const activeSnap = await db
+      .collection('otp_challenges')
+      .where('userId', '==', uid)
+      .where('channel', '==', 'email')
+      .where('used', '==', false)
+      .get();
+
+    if (activeSnap.empty) {
+      throw new HttpsError(
+        'not-found',
+        'No active email verification code found. Please request a new code.'
+      );
+    }
+
+    const sorted = [...activeSnap.docs].sort((a, b) => {
+      const aMs = (a.data().createdAt as FirebaseFirestore.Timestamp | undefined)?.toMillis?.() ?? 0;
+      const bMs = (b.data().createdAt as FirebaseFirestore.Timestamp | undefined)?.toMillis?.() ?? 0;
+      return bMs - aMs;
+    });
+    challengeSnap = sorted[0];
+  }
+
+  if (!challengeSnap.exists) {
+    throw new HttpsError('not-found', 'Verification challenge not found.');
+  }
+
+  const challenge = challengeSnap.data()!;
+  if (challenge.userId !== uid) {
+    throw new HttpsError('permission-denied', 'You cannot verify this challenge.');
+  }
+  if (challenge.used === true) {
+    throw new HttpsError('failed-precondition', 'This verification code has already been used.');
+  }
+
+  const expiresAt = (challenge.expiresAt as FirebaseFirestore.Timestamp).toDate();
+  if (Date.now() > expiresAt.getTime()) {
+    throw new HttpsError(
+      'deadline-exceeded',
+      'This verification code has expired. Please request a new code.'
+    );
+  }
+
+  const attempts = Number(challenge.attempts ?? 0);
+  if (attempts >= MAX_EMAIL_OTP_ATTEMPTS) {
+    throw new HttpsError('resource-exhausted', 'Too many failed attempts. Please request a new code.');
+  }
+
+  const isMatch = verifyHashedSecret(otpCode, String(challenge.otpHash));
+  if (!isMatch) {
+    await challengeSnap.ref.update({ attempts: attempts + 1 });
+    throw new HttpsError('invalid-argument', 'Incorrect verification code. Please try again.');
+  }
+
+  const now = Timestamp.now();
+  const targetEmail = String(challenge.target ?? '').trim().toLowerCase();
+
+  await challengeSnap.ref.update({ used: true, verifiedAt: now });
+
+  if (challenge.purpose === 'email_change' && targetEmail) {
+    await auth.updateUser(uid, { email: targetEmail, emailVerified: true });
+    await db.collection('users').doc(uid).set(
+      { email: targetEmail, emailVerified: true, updatedAt: now },
+      { merge: true }
+    );
+  } else {
+    await auth.updateUser(uid, { emailVerified: true });
+    await db.collection('users').doc(uid).set(
+      { emailVerified: true, updatedAt: now },
+      { merge: true }
+    );
+  }
+
+  await writeAuditLog({
+    actorId: uid,
+    actorRole: 'investor',
+    action: 'email_verified_otp',
+    targetCollection: 'users',
+    targetId: uid,
+    metadata: { purpose: challenge.purpose, email: targetEmail },
+  });
+
+  return { verified: true };
+});

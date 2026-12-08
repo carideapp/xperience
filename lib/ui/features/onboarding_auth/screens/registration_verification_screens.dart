@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/widgets.dart';
+import '../../../../domain/models/models.dart';
 import '../onboarding_auth_view_model.dart';
 import '../widgets/auth_shared_widgets.dart';
 import '../widgets/onboarding_auth_sheets.dart';
@@ -14,12 +16,14 @@ class CreateAccountScreen extends StatefulWidget {
     required this.viewModel,
     required this.onAccountCreated,
     required this.onSignIn,
+    this.initialReferralCode,
     this.onBack,
   });
 
   final OnboardingAuthViewModel viewModel;
   final VoidCallback onAccountCreated;
   final VoidCallback onSignIn;
+  final String? initialReferralCode;
   final VoidCallback? onBack;
 
   @override
@@ -33,13 +37,29 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   final _emailCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _countryCtrl = TextEditingController(text: 'Nigeria');
+  final _referralCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _confirmPasswordCtrl = TextEditingController();
 
   bool _acceptedTerms = false;
   bool _showTermsError = false;
+  bool _isValidatingReferral = false;
+  ReferralCodeValidationResult? _referralValidation;
+  String? _lastValidatedCode;
   String _passwordStrengthHint =
       'Use 8+ characters with uppercase, lowercase, and a number.';
+
+  @override
+  void initState() {
+    super.initState();
+    final initialRef = widget.initialReferralCode?.trim().toUpperCase();
+    if (initialRef != null && initialRef.isNotEmpty) {
+      _referralCtrl.text = initialRef;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _verifyReferralCode();
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -48,9 +68,31 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     _emailCtrl.dispose();
     _phoneCtrl.dispose();
     _countryCtrl.dispose();
+    _referralCtrl.dispose();
     _passwordCtrl.dispose();
     _confirmPasswordCtrl.dispose();
     super.dispose();
+  }
+
+  Future<bool> _verifyReferralCode() async {
+    final code = _referralCtrl.text.trim().toUpperCase();
+    if (code.isEmpty) {
+      setState(() {
+        _referralValidation = null;
+        _lastValidatedCode = null;
+      });
+      return true;
+    }
+    if (_isValidatingReferral) return false;
+    setState(() => _isValidatingReferral = true);
+    final result = await widget.viewModel.validateReferralCode(code);
+    if (!mounted) return false;
+    setState(() {
+      _isValidatingReferral = false;
+      _referralValidation = result;
+      _lastValidatedCode = code;
+    });
+    return result.valid;
   }
 
   void _updatePasswordStrength(String value) {
@@ -98,6 +140,16 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     }
     if (!validForm || !_acceptedTerms) return;
 
+    final enteredCode = _referralCtrl.text.trim().toUpperCase();
+    if (enteredCode.isNotEmpty) {
+      if (_lastValidatedCode != enteredCode || _referralValidation == null) {
+        final okCode = await _verifyReferralCode();
+        if (!okCode || !mounted) return;
+      } else if (!_referralValidation!.valid) {
+        return;
+      }
+    }
+
     final ok = await widget.viewModel.register(
       firstName: _firstNameCtrl.text,
       lastName: _lastNameCtrl.text,
@@ -105,6 +157,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       phoneNumber: _phoneCtrl.text,
       country: _countryCtrl.text,
       password: _passwordCtrl.text,
+      referralCode: enteredCode.isNotEmpty ? enteredCode : null,
     );
     if (ok && mounted) {
       widget.onAccountCreated();
@@ -121,6 +174,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       builder: (context, _) {
         final vm = widget.viewModel;
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: XfxAppBar(
             showBrandTitle: true,
             onBack: widget.onBack,
@@ -132,104 +186,233 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Create your account', style: typography.pageTitle),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Your account starts with a few details.',
-                    style: typography.bodyMuted,
+                  const AuthHeroHeader(
+                    icon: Icons.person_add_alt_1_rounded,
+                    badgeLabel: 'New account',
+                    emphasizedBadge: true,
+                    title: 'Create your account',
+                    subtitle: 'Your account starts with a few details.',
                   ),
-                  const SizedBox(height: AppSpacing.xl),
+                  const SizedBox(height: AppSpacing.lg),
                   if (vm.error != null) AuthErrorBanner(error: vm.error!),
-                  XfxTextField(
-                    label: 'First name',
-                    hint: 'Enter your first name',
-                    controller: _firstNameCtrl,
-                    textInputAction: TextInputAction.next,
-                    validator: (v) =>
-                        AppValidators.requiredField(v, label: 'First name'),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  XfxTextField(
-                    label: 'Last name',
-                    hint: 'Enter your last name',
-                    controller: _lastNameCtrl,
-                    textInputAction: TextInputAction.next,
-                    validator: (v) =>
-                        AppValidators.requiredField(v, label: 'Last name'),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  XfxTextField(
-                    label: 'Email address',
-                    hint: 'Enter your email address',
-                    controller: _emailCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    validator: AppValidators.email,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  XfxTextField(
-                    label: 'Phone number',
-                    hint: '+234 800 000 0000',
-                    controller: _phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    textInputAction: TextInputAction.next,
-                    validator: AppValidators.phone,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  XfxTextField(
-                    label: 'Country',
-                    controller: _countryCtrl,
-                    readOnly: true,
-                    onTap: _selectCountry,
-                    suffix: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: colors.textSecondary,
+                  XfxCard(
+                    elevated: true,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const AuthIconBadge(
+                              icon: Icons.badge_outlined,
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: Text(
+                                'Personal details',
+                                style: typography.cardTitle,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        XfxTextField(
+                          label: 'First name',
+                          hint: 'Enter your first name',
+                          controller: _firstNameCtrl,
+                          textInputAction: TextInputAction.next,
+                          validator: (v) => AppValidators.requiredField(
+                            v,
+                            label: 'First name',
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        XfxTextField(
+                          label: 'Last name',
+                          hint: 'Enter your last name',
+                          controller: _lastNameCtrl,
+                          textInputAction: TextInputAction.next,
+                          validator: (v) => AppValidators.requiredField(
+                            v,
+                            label: 'Last name',
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        XfxTextField(
+                          label: 'Email address',
+                          hint: 'Enter your email address',
+                          controller: _emailCtrl,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          validator: AppValidators.email,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        XfxTextField(
+                          label: 'Phone number',
+                          hint: '+234 800 000 0000',
+                          controller: _phoneCtrl,
+                          keyboardType: TextInputType.phone,
+                          textInputAction: TextInputAction.next,
+                          validator: AppValidators.phone,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        XfxTextField(
+                          label: 'Country',
+                          controller: _countryCtrl,
+                          readOnly: true,
+                          onTap: _selectCountry,
+                          suffix: Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: colors.textSecondary,
+                          ),
+                          validator: (v) => AppValidators.requiredField(
+                            v,
+                            label: 'Country',
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        XfxTextField(
+                          label: 'Referral code (Optional)',
+                          hint: 'Enter referral code',
+                          controller: _referralCtrl,
+                          textInputAction: TextInputAction.next,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'[A-Za-z0-9]'),
+                            ),
+                            LengthLimitingTextInputFormatter(16),
+                          ],
+                          onChanged: (value) {
+                            final upper = value.toUpperCase();
+                            if (upper != value) {
+                              _referralCtrl.value = TextEditingValue(
+                                text: upper,
+                                selection: TextSelection.collapsed(
+                                  offset: upper.length,
+                                ),
+                              );
+                            }
+                            if (_referralValidation != null) {
+                              setState(() {
+                                _referralValidation = null;
+                                _lastValidatedCode = null;
+                              });
+                            } else {
+                              setState(() {});
+                            }
+                          },
+                          suffix: _isValidatingReferral
+                              ? Padding(
+                                  padding: const EdgeInsets.all(AppSpacing.sm),
+                                  child: SizedBox(
+                                    width: AppSpacing.iconSm,
+                                    height: AppSpacing.iconSm,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth:
+                                          AppSpacing.spinnerStrokeWidthCompact,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        colors.primary,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : TextButton(
+                                  onPressed: _referralCtrl.text.trim().isEmpty
+                                      ? null
+                                      : _verifyReferralCode,
+                                  child: Text(
+                                    'Verify',
+                                    style: typography.buttonCompact.copyWith(
+                                      color: colors.primary,
+                                    ),
+                                  ),
+                                ),
+                        ),
+                        if (_referralValidation != null) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            _referralValidation!.valid
+                                ? 'Referral code verified${_referralValidation!.referrerFirstName != null ? ' · Referred by ${_referralValidation!.referrerFirstName}' : ''}'
+                                : (_referralValidation!.reason ??
+                                    'Invalid referral code.'),
+                            style: typography.caption.copyWith(
+                              color: _referralValidation!.valid
+                                  ? colors.success
+                                  : colors.error,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                    validator: (v) =>
-                        AppValidators.requiredField(v, label: 'Country'),
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  XfxTextField(
-                    label: 'Password',
-                    hint: 'Create a strong password',
-                    controller: _passwordCtrl,
-                    obscureText: true,
-                    textInputAction: TextInputAction.next,
-                    onChanged: _updatePasswordStrength,
-                    validator: AppValidators.password,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  XfxTextField(
-                    label: 'Confirm password',
-                    hint: 'Re-enter your password',
-                    controller: _confirmPasswordCtrl,
-                    obscureText: true,
-                    textInputAction: TextInputAction.done,
-                    validator: (v) => AppValidators.confirmPassword(
-                      v,
-                      _passwordCtrl.text,
+                  const SizedBox(height: AppSpacing.lg),
+                  XfxCard(
+                    elevated: true,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const AuthIconBadge(
+                              icon: Icons.lock_outline_rounded,
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: Text(
+                                'Account security',
+                                style: typography.cardTitle,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        XfxTextField(
+                          label: 'Password',
+                          hint: 'Create a strong password',
+                          controller: _passwordCtrl,
+                          obscureText: true,
+                          textInputAction: TextInputAction.next,
+                          onChanged: _updatePasswordStrength,
+                          validator: AppValidators.password,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        XfxTextField(
+                          label: 'Confirm password',
+                          hint: 'Re-enter your password',
+                          controller: _confirmPasswordCtrl,
+                          obscureText: true,
+                          textInputAction: TextInputAction.done,
+                          validator: (v) => AppValidators.confirmPassword(
+                            v,
+                            _passwordCtrl.text,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        Text(_passwordStrengthHint, style: typography.caption),
+                        const SizedBox(height: AppSpacing.md),
+                        AuthCheckboxRow(
+                          value: _acceptedTerms,
+                          onChanged: (val) => setState(() {
+                            _acceptedTerms = val;
+                            if (val) _showTermsError = false;
+                          }),
+                          label:
+                              'I accept the Terms, Privacy Policy and Risk Disclosure.',
+                          onLabelTap: () => showDisclosureSheet(context),
+                        ),
+                        if (_showTermsError) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'You must accept the Terms, Privacy Policy and Risk Disclosure to continue.',
+                            style: typography.caption.copyWith(
+                              color: colors.error,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(_passwordStrengthHint, style: typography.caption),
-                  const SizedBox(height: AppSpacing.md),
-                  AuthCheckboxRow(
-                    value: _acceptedTerms,
-                    onChanged: (val) => setState(() {
-                      _acceptedTerms = val;
-                      if (val) _showTermsError = false;
-                    }),
-                    label:
-                        'I accept the Terms, Privacy Policy and Risk Disclosure.',
-                    onLabelTap: () => showDisclosureSheet(context),
-                  ),
-                  if (_showTermsError) ...[
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      'You must accept the Terms, Privacy Policy and Risk Disclosure to continue.',
-                      style: typography.caption.copyWith(color: colors.error),
-                    ),
-                  ],
                   const SizedBox(height: AppSpacing.xl),
                   XfxButton(
                     label: 'Create Account',
@@ -267,9 +450,9 @@ class AccountCreatedScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final typography = context.typography;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: XfxAppBar(
         showBrandTitle: true,
         showBack: onBack != null,
@@ -280,38 +463,21 @@ class AccountCreatedScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('You’re ready to begin', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Your account and security preferences are set.',
-              style: typography.bodyMuted,
+            const AuthHeroHeader(
+              icon: Icons.verified_rounded,
+              badgeLabel: 'Account ready',
+              emphasizedBadge: true,
+              title: 'You’re ready to begin',
+              subtitle: 'Your account and security preferences are set.',
             ),
-            const SizedBox(height: AppSpacing.xl),
-            XfxCard(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.check_rounded,
-                    size: AppSpacing.iconMd,
-                    color: colors.success,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Account verified', style: typography.cardTitle),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          'Explore investment packages and review the risk disclosures before investing.',
-                          style: typography.bodyMuted,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+            const SizedBox(height: AppSpacing.lg),
+            AuthInfoCard(
+              icon: Icons.check_rounded,
+              badgeBackground: colors.successSurface,
+              badgeIconColor: colors.success,
+              title: 'Account verified',
+              body:
+                  'Explore investment packages and review the risk disclosures before investing.',
             ),
             const SizedBox(height: AppSpacing.xl),
             XfxButton(
@@ -358,7 +524,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
   Future<void> _verifyEmail() async {
     widget.viewModel.clearError();
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    final ok = await widget.viewModel.checkEmailVerified();
+    final ok = await widget.viewModel.verifyEmailOtp(_codeCtrl.text);
     if (ok && mounted) {
       widget.onVerified();
     }
@@ -368,7 +534,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
     if (!widget.viewModel.canResend) return;
     final ok = await widget.viewModel.sendEmailVerification();
     if (ok && mounted) {
-      showAuthSnackBar(context, 'Verification email sent.');
+      showAuthSnackBar(context, 'Verification code sent to your email.');
     }
   }
 
@@ -387,7 +553,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
+    final colors = context.colors;
 
     return AnimatedBuilder(
       animation: widget.viewModel,
@@ -398,6 +564,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
             rawEmail.isEmpty ? 'your email address' : maskEmailAddress(rawEmail);
 
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: XfxAppBar(
             showBrandTitle: true,
             onBack: widget.onBack,
@@ -409,45 +576,62 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Verify your email', style: typography.pageTitle),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Enter the six-digit code sent to $masked.',
-                    style: typography.bodyMuted,
+                  AuthHeroHeader(
+                    icon: Icons.mark_email_read_outlined,
+                    badgeLabel: 'Email verification',
+                    emphasizedBadge: true,
+                    title: 'Verify your email',
+                    subtitle: 'Enter the six-digit code sent to $masked.',
+                    footer: AuthHeroPill(
+                      icon: Icons.schedule_rounded,
+                      label:
+                          'Code expires in ${formatCountdownMmSs(vm.codeExpirySeconds)}',
+                    ),
                   ),
-                  const SizedBox(height: AppSpacing.xl),
+                  const SizedBox(height: AppSpacing.lg),
                   if (vm.error != null) AuthErrorBanner(error: vm.error!),
-                  XfxPinInput(
-                    controller: _codeCtrl,
-                    length: 6,
-                    label: 'Verification code',
-                    validator: (v) => AppValidators.otp(v, length: 6),
+                  XfxCard(
+                    elevated: true,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        XfxPinInput(
+                          controller: _codeCtrl,
+                          length: 6,
+                          label: 'Verification code',
+                          validator: (v) => AppValidators.otp(v, length: 6),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        XfxButton(
+                          label: 'Verify email',
+                          isLoading: vm.isLoading,
+                          onPressed: _verifyEmail,
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    'Code expires in ${formatCountdownMmSs(vm.codeExpirySeconds)}',
-                    style: typography.caption,
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  XfxNavRow(
-                    title: 'Resend code',
-                    subtitle: vm.resendCooldownSeconds > 0
-                        ? 'Available after ${vm.resendCooldownSeconds} seconds'
-                        : 'Send a fresh verification email',
-                    showDivider: false,
-                    onTap: vm.canResend ? _resendCode : null,
-                  ),
-                  XfxNavRow(
-                    title: 'Change email address',
-                    subtitle: rawEmail.isEmpty ? 'Update email address' : masked,
-                    showDivider: false,
-                    onTap: vm.isLoading ? null : () => _changeEmail(rawEmail),
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  XfxButton(
-                    label: 'Verify email',
-                    isLoading: vm.isLoading,
-                    onPressed: _verifyEmail,
+                  const SizedBox(height: AppSpacing.lg),
+                  AuthActionListCard(
+                    items: [
+                      AuthActionRowItem(
+                        icon: Icons.refresh_rounded,
+                        title: 'Resend code',
+                        subtitle: vm.resendCooldownSeconds > 0
+                            ? 'Available after ${vm.resendCooldownSeconds} seconds'
+                            : 'Send a fresh verification email',
+                        onTap: vm.canResend ? _resendCode : null,
+                      ),
+                      AuthActionRowItem(
+                        icon: Icons.alternate_email_rounded,
+                        title: 'Change email address',
+                        subtitle:
+                            rawEmail.isEmpty ? 'Update email address' : masked,
+                        onTap: vm.isLoading
+                            ? null
+                            : () => _changeEmail(rawEmail),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -482,11 +666,15 @@ class PhoneVerificationScreen extends StatefulWidget {
 class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   final _formKey = GlobalKey<FormState>();
   final _phoneCtrl = TextEditingController();
+  late final TextEditingController _countryCodeCtrl;
   CountryDialOption _selectedCountry = kSupportedCountries.first;
 
   @override
   void initState() {
     super.initState();
+    _countryCodeCtrl = TextEditingController(
+      text: '${_selectedCountry.country} (${_selectedCountry.dialCode})',
+    );
     final initial = widget.initialPhone ?? widget.viewModel.pendingPhone;
     if (initial != null && initial.isNotEmpty) {
       _phoneCtrl.text = initial;
@@ -496,6 +684,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   @override
   void dispose() {
     _phoneCtrl.dispose();
+    _countryCodeCtrl.dispose();
     super.dispose();
   }
 
@@ -505,7 +694,10 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
       selectedDialCode: _selectedCountry.dialCode,
     );
     if (picked != null && mounted) {
-      setState(() => _selectedCountry = picked);
+      setState(() {
+        _selectedCountry = picked;
+        _countryCodeCtrl.text = '${picked.country} (${picked.dialCode})';
+      });
     }
   }
 
@@ -527,13 +719,13 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final typography = context.typography;
 
     return AnimatedBuilder(
       animation: widget.viewModel,
       builder: (context, _) {
         final vm = widget.viewModel;
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: XfxAppBar(
             showBrandTitle: true,
             onBack: widget.onBack,
@@ -545,40 +737,48 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Verify your phone', style: typography.pageTitle),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Add a number for account verification and security alerts.',
-                    style: typography.bodyMuted,
+                  const AuthHeroHeader(
+                    icon: Icons.sms_outlined,
+                    badgeLabel: 'SMS security',
+                    emphasizedBadge: true,
+                    title: 'Verify your phone',
+                    subtitle:
+                        'Add a number for account verification and security alerts.',
                   ),
-                  const SizedBox(height: AppSpacing.xl),
+                  const SizedBox(height: AppSpacing.lg),
                   if (vm.error != null) AuthErrorBanner(error: vm.error!),
-                  XfxTextField(
-                    label: 'Country code',
-                    controller: TextEditingController(
-                      text:
-                          '${_selectedCountry.country} (${_selectedCountry.dialCode})',
+                  XfxCard(
+                    elevated: true,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        XfxTextField(
+                          label: 'Country code',
+                          controller: _countryCodeCtrl,
+                          readOnly: true,
+                          onTap: _pickCountryCode,
+                          suffix: Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        XfxTextField(
+                          label: 'Phone number',
+                          hint: '800 000 0000',
+                          controller: _phoneCtrl,
+                          keyboardType: TextInputType.phone,
+                          validator: AppValidators.phone,
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        XfxButton(
+                          label: 'Send verification code',
+                          isLoading: vm.isLoading,
+                          onPressed: _sendCode,
+                        ),
+                      ],
                     ),
-                    readOnly: true,
-                    onTap: _pickCountryCode,
-                    suffix: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  XfxTextField(
-                    label: 'Phone number',
-                    hint: '800 000 0000',
-                    controller: _phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    validator: AppValidators.phone,
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  XfxButton(
-                    label: 'Send verification code',
-                    isLoading: vm.isLoading,
-                    onPressed: _sendCode,
                   ),
                 ],
               ),
@@ -657,7 +857,7 @@ class _PhoneCodeScreenState extends State<PhoneCodeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
+    final colors = context.colors;
 
     return AnimatedBuilder(
       animation: widget.viewModel,
@@ -669,6 +869,7 @@ class _PhoneCodeScreenState extends State<PhoneCodeScreen> {
             : maskPhoneNumber(rawPhone);
 
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: XfxAppBar(
             showBrandTitle: true,
             onBack: widget.onBack,
@@ -680,40 +881,57 @@ class _PhoneCodeScreenState extends State<PhoneCodeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Enter your phone code', style: typography.pageTitle),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Enter the six-digit code sent to $masked.',
-                    style: typography.bodyMuted,
+                  AuthHeroHeader(
+                    icon: Icons.phonelink_lock_rounded,
+                    badgeLabel: 'SMS verification',
+                    emphasizedBadge: true,
+                    title: 'Enter your phone code',
+                    subtitle: 'Enter the six-digit code sent to $masked.',
                   ),
-                  const SizedBox(height: AppSpacing.xl),
+                  const SizedBox(height: AppSpacing.lg),
                   if (vm.error != null) AuthErrorBanner(error: vm.error!),
-                  XfxPinInput(
-                    controller: _otpCtrl,
-                    length: 6,
-                    label: 'Verification code',
-                    validator: (v) => AppValidators.otp(v, length: 6),
+                  XfxCard(
+                    elevated: true,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        XfxPinInput(
+                          controller: _otpCtrl,
+                          length: 6,
+                          label: 'Verification code',
+                          validator: (v) => AppValidators.otp(v, length: 6),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        XfxButton(
+                          label: 'Verify phone',
+                          isLoading: vm.isLoading,
+                          onPressed: _verifyPhone,
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: AppSpacing.xl),
-                  XfxNavRow(
-                    title: 'Resend OTP',
-                    subtitle: vm.resendCooldownSeconds > 0
-                        ? 'Available after ${vm.resendCooldownSeconds} seconds'
-                        : 'Send a new SMS verification code',
-                    showDivider: false,
-                    onTap: vm.canResend ? () => _resendOtp(rawPhone) : null,
-                  ),
-                  XfxNavRow(
-                    title: 'Change number',
-                    subtitle: rawPhone.isEmpty ? 'Update phone number' : masked,
-                    showDivider: false,
-                    onTap: vm.isLoading ? null : () => _changePhone(rawPhone),
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  XfxButton(
-                    label: 'Verify phone',
-                    isLoading: vm.isLoading,
-                    onPressed: _verifyPhone,
+                  const SizedBox(height: AppSpacing.lg),
+                  AuthActionListCard(
+                    items: [
+                      AuthActionRowItem(
+                        icon: Icons.refresh_rounded,
+                        title: 'Resend OTP',
+                        subtitle: vm.resendCooldownSeconds > 0
+                            ? 'Available after ${vm.resendCooldownSeconds} seconds'
+                            : 'Send a new SMS verification code',
+                        onTap: vm.canResend ? () => _resendOtp(rawPhone) : null,
+                      ),
+                      AuthActionRowItem(
+                        icon: Icons.edit_outlined,
+                        title: 'Change number',
+                        subtitle:
+                            rawPhone.isEmpty ? 'Update phone number' : masked,
+                        onTap: vm.isLoading
+                            ? null
+                            : () => _changePhone(rawPhone),
+                      ),
+                    ],
                   ),
                 ],
               ),

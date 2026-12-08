@@ -5,10 +5,12 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../domain/models/models.dart';
 import 'dashboard_view_model.dart';
+import '../packages_subscriptions/packages_subscriptions.dart';
 import 'widgets/dashboard_financial_overview.dart';
 import 'widgets/dashboard_header.dart';
 import 'widgets/dashboard_performance_section.dart';
 import 'widgets/dashboard_state_views.dart';
+import 'widgets/welcome_packages_bottom_sheet.dart';
 
 /// Main Investor Home / Dashboard screen.
 ///
@@ -18,6 +20,8 @@ class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
     super.key,
     required this.viewModel,
+    this.packagesViewModel,
+    this.showWelcomePackagesSheet = false,
     this.onNavigateToRenew,
     this.onNavigateToPackages,
     this.onNavigateToDeposit,
@@ -32,6 +36,8 @@ class DashboardScreen extends StatefulWidget {
   });
 
   final DashboardViewModel viewModel;
+  final PackagesSubscriptionsViewModel? packagesViewModel;
+  final bool showWelcomePackagesSheet;
   final VoidCallback? onNavigateToRenew;
   final VoidCallback? onNavigateToPackages;
   final VoidCallback? onNavigateToDeposit;
@@ -49,10 +55,59 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  bool _welcomeSheetShown = false;
+
   @override
   void initState() {
     super.initState();
-    widget.viewModel.start();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        widget.viewModel.start();
+        _maybeShowWelcomePackagesSheet();
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant DashboardScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.showWelcomePackagesSheet &&
+        !oldWidget.showWelcomePackagesSheet) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _maybeShowWelcomePackagesSheet();
+        }
+      });
+    }
+  }
+
+  void _maybeShowWelcomePackagesSheet() {
+    if (_welcomeSheetShown || !widget.showWelcomePackagesSheet) return;
+    final pkgVm = widget.packagesViewModel;
+    if (pkgVm == null) return;
+    if (pkgVm.activeSubscription?.isActive == true) return;
+
+    _welcomeSheetShown = true;
+    showWelcomePackagesBottomSheet(
+      context: context,
+      packagesViewModel: pkgVm,
+      onExploreAllPackages: widget.onNavigateToPackages,
+      onSelectPackageToSubscribe: (pkg) {
+        pkgVm.startCheckout(pkg);
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => SubscriptionCheckoutScreen(
+              viewModel: pkgVm,
+              onReturnHome: () =>
+                  Navigator.of(context).popUntil((r) => r.isFirst),
+              onViewMySubscription: widget.onNavigateToRenew,
+              onViewWallet: widget.onNavigateToWallet,
+              onCreateInvestment: widget.onNavigateToInvest,
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -67,8 +122,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         if (vm.status == DashboardStatus.loading) {
           return XfxScaffold(
             body: DashboardStateScaffoldView.loading(
-              onViewLastOverview:
-                  vm.hasCachedOverview ? vm.viewLastOverview : null,
+              onViewLastOverview: vm.hasCachedOverview
+                  ? vm.viewLastOverview
+                  : null,
               onReturnHome: vm.hasCachedOverview ? vm.viewLastOverview : null,
             ),
           );
@@ -89,13 +145,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
           return XfxScaffold(
             body: DashboardStateScaffoldView.noInvestments(
               onExplorePackages:
-                  widget.onNavigateToPackages ?? widget.onNavigateToInvest ?? () {},
+                  widget.onNavigateToPackages ??
+                  widget.onNavigateToInvest ??
+                  () {},
               onReturnHome: vm.dismissNewAccountOnboarding,
             ),
           );
         }
 
         return XfxScaffold(
+          backgroundColor: colors.surface,
           body: RefreshIndicator(
             color: colors.primary,
             onRefresh: vm.refresh,
@@ -105,15 +164,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  DashboardHeader(
-                    greeting: vm.greetingFor(DateTime.now()),
-                    initials: vm.userInitials,
-                    unreadNotificationsCount: vm.unreadNotificationsCount,
-                    onNotificationsTap: widget.onNavigateToNotifications,
-                    onProfileTap: widget.onNavigateToProfile,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
                   DashboardFinancialOverview(
+                    header: DashboardHeader(
+                      greeting: vm.greetingFor(DateTime.now()),
+                      initials: vm.userInitials,
+                      unreadNotificationsCount: vm.unreadNotificationsCount,
+                      onNotificationsTap: widget.onNavigateToNotifications,
+                      onProfileTap: widget.onNavigateToProfile,
+                      onHero: true,
+                    ),
                     selectedCurrency: vm.selectedCurrency,
                     onCurrencyChanged: vm.setCurrency,
                     activeSubscription: vm.activeSubscription,
@@ -128,8 +187,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     onDepositTap: widget.onNavigateToDeposit,
                     onInvestTap: widget.onNavigateToInvest,
                     onWithdrawTap: widget.onNavigateToWithdraw,
+                    onWalletTap: widget.onNavigateToWallet,
+                    onInvestmentsTap: widget.onNavigateToInvestments,
+                    onPerformanceTap: widget.onNavigateToPerformance,
                   ),
-                  const SizedBox(height: AppSpacing.xxl),
+                  const SizedBox(height: AppSpacing.lg),
                   DashboardPerformanceSection(
                     selectedRange: vm.selectedRange,
                     onRangeChanged: vm.setPerformanceRange,
@@ -138,22 +200,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     dateRangeLabel: vm.performanceDateRangeLabel,
                     onViewTap: widget.onNavigateToPerformance,
                   ),
-                  const SizedBox(height: AppSpacing.xl),
-                  _InvestmentSummaryRow(
+                  const SizedBox(height: AppSpacing.lg),
+                  _InvestmentSummaryCard(
                     activeCount: vm.activeInvestmentsCount,
                     maturedCount: vm.maturedInvestmentsCount,
                     nextMaturityDate: vm.nextMaturityDate,
                     onViewTap: widget.onNavigateToInvestments,
                   ),
-                  XfxKeyValueRow(
-                    label: 'Pending withdrawals',
-                    value: AppFormatters.formatCurrency(
-                      vm.pendingWithdrawals,
-                      currency: vm.selectedCurrency,
-                    ),
+                  const SizedBox(height: AppSpacing.md),
+                  _PendingWithdrawalsCard(
+                    pendingWithdrawals: vm.pendingWithdrawals,
+                    currency: vm.selectedCurrency,
                     onTap: widget.onNavigateToWithdraw,
                   ),
-                  _RecentActivityRow(
+                  const SizedBox(height: AppSpacing.md),
+                  _RecentActivityCard(
                     latestActivity: vm.latestActivity,
                     onViewAllTap: widget.onNavigateToActivity,
                   ),
@@ -168,8 +229,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
-class _InvestmentSummaryRow extends StatelessWidget {
-  const _InvestmentSummaryRow({
+class _InvestmentSummaryCard extends StatelessWidget {
+  const _InvestmentSummaryCard({
     required this.activeCount,
     required this.maturedCount,
     required this.nextMaturityDate,
@@ -186,55 +247,201 @@ class _InvestmentSummaryRow extends StatelessWidget {
     final colors = context.colors;
     final typography = context.typography;
 
+    final totalCount = activeCount + maturedCount;
+    final activeRatio = totalCount > 0 ? activeCount / totalCount : 0.0;
     final subtitle = nextMaturityDate != null
         ? 'Next maturity · ${AppFormatters.formatDate(nextMaturityDate)}'
         : 'No active investments';
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: AppSpacing.listItemPadding,
-          child: Row(
+    return XfxCard(
+      elevated: true,
+      onTap: onViewTap,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
+              Container(
+                width: AppSpacing.iconBadgeSize,
+                height: AppSpacing.iconBadgeSize,
+                decoration: BoxDecoration(
+                  color: colors.accentTintSurface,
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.pie_chart_outline_rounded,
+                  size: AppSpacing.iconSm,
+                  color: colors.primary,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '$activeCount active · $maturedCount matured',
-                      style: typography.cardTitle,
-                    ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(subtitle, style: typography.bodyMuted),
+                    Text('Investments', style: typography.cardTitle),
+                    Text(subtitle, style: typography.caption),
                   ],
                 ),
               ),
-              XfxLinkAction(
-                label: 'View',
-                muted: true,
-                onTap: onViewTap,
+              _CardArrowChip(onTap: onViewTap),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: _InvestmentCountPill(
+                  label: 'Active',
+                  count: activeCount,
+                  highlighted: activeCount > 0,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: _InvestmentCountPill(
+                  label: 'Matured',
+                  count: maturedCount,
+                  highlighted: false,
+                ),
               ),
             ],
           ),
-        ),
-        Divider(color: colors.border, height: AppSpacing.borderHairline),
-      ],
+          if (totalCount > 0) ...[
+            const SizedBox(height: AppSpacing.md),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+              child: LinearProgressIndicator(
+                value: activeRatio,
+                minHeight: AppSpacing.progressBarHeight,
+                backgroundColor: colors.surface,
+                valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
 
-class _RecentActivityRow extends StatelessWidget {
-  const _RecentActivityRow({
-    required this.latestActivity,
-    this.onViewAllTap,
+class _InvestmentCountPill extends StatelessWidget {
+  const _InvestmentCountPill({
+    required this.label,
+    required this.count,
+    required this.highlighted,
   });
+
+  final String label;
+  final int count;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final typography = context.typography;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: highlighted ? colors.accentTintSurface : colors.surface,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: typography.caption.copyWith(
+              color: highlighted ? colors.primary : colors.textSecondary,
+            ),
+          ),
+          Text(
+            '$count',
+            style: typography.financialRow.copyWith(
+              color: highlighted ? colors.primary : colors.textPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PendingWithdrawalsCard extends StatelessWidget {
+  const _PendingWithdrawalsCard({
+    required this.pendingWithdrawals,
+    required this.currency,
+    this.onTap,
+  });
+
+  final double? pendingWithdrawals;
+  final AppCurrency currency;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final typography = context.typography;
+
+    return XfxCard(
+      elevated: true,
+      onTap: onTap,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Row(
+        children: [
+          Container(
+            width: AppSpacing.iconBadgeSize,
+            height: AppSpacing.iconBadgeSize,
+            decoration: BoxDecoration(
+              color: colors.warningSurface,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              Icons.schedule_rounded,
+              size: AppSpacing.iconSm,
+              color: colors.warning,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Pending withdrawals', style: typography.cardTitle),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  AppFormatters.formatCurrency(
+                    pendingWithdrawals,
+                    currency: currency,
+                  ),
+                  style: typography.financialRow,
+                ),
+              ],
+            ),
+          ),
+          _CardArrowChip(onTap: onTap),
+        ],
+      ),
+    );
+  }
+}
+
+class _RecentActivityCard extends StatelessWidget {
+  const _RecentActivityCard({required this.latestActivity, this.onViewAllTap});
 
   final ActivityItem? latestActivity;
   final VoidCallback? onViewAllTap;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final typography = context.typography;
 
     final subtitle = latestActivity == null
@@ -246,10 +453,27 @@ class _RecentActivityRow extends StatelessWidget {
             AppFormatters.formatShortDate(latestActivity!.createdAt),
           ].join(' · ');
 
-    return Padding(
-      padding: AppSpacing.listItemPadding,
+    return XfxCard(
+      elevated: true,
+      onTap: onViewAllTap,
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Row(
         children: [
+          Container(
+            width: AppSpacing.iconBadgeSize,
+            height: AppSpacing.iconBadgeSize,
+            decoration: BoxDecoration(
+              color: colors.accentTintSurface,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              Icons.receipt_long_rounded,
+              size: AppSpacing.iconSm,
+              color: colors.primary,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -265,12 +489,43 @@ class _RecentActivityRow extends StatelessWidget {
               ],
             ),
           ),
-          XfxLinkAction(
-            label: 'View all',
-            muted: true,
-            onTap: onViewAllTap,
-          ),
+          const SizedBox(width: AppSpacing.sm),
+          XfxLinkAction(label: 'View all', onTap: onViewAllTap),
         ],
+      ),
+    );
+  }
+}
+
+class _CardArrowChip extends StatelessWidget {
+  const _CardArrowChip({this.onTap});
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+      child: Container(
+        width: AppSpacing.avatarSm,
+        height: AppSpacing.avatarSm,
+        decoration: BoxDecoration(
+          color: colors.surface,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: colors.border,
+            width: AppSpacing.borderHairline,
+          ),
+        ),
+        alignment: Alignment.center,
+        child: Icon(
+          Icons.north_east_rounded,
+          size: AppSpacing.iconXs,
+          color: colors.textPrimary,
+        ),
       ),
     );
   }

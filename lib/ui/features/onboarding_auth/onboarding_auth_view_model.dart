@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/utils/app_error.dart';
+import '../../../domain/models/models.dart';
 import '../../../domain/repositories/repositories.dart';
 
 /// ViewModel managing onboarding, registration, sign-in, email/phone
@@ -13,11 +14,14 @@ class OnboardingAuthViewModel extends ChangeNotifier {
   OnboardingAuthViewModel({
     required AuthRepository authRepository,
     UserRepository? userRepository,
+    ReferralRepository? referralRepository,
   })  : _authRepository = authRepository,
-        _userRepository = userRepository;
+        _userRepository = userRepository,
+        _referralRepository = referralRepository;
 
   final AuthRepository _authRepository;
   final UserRepository? _userRepository;
+  final ReferralRepository? _referralRepository;
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
@@ -78,10 +82,12 @@ class OnboardingAuthViewModel extends ChangeNotifier {
     required String phoneNumber,
     required String country,
     required String password,
+    String? referralCode,
   }) async {
     return _runGuarded(() async {
       final trimmedEmail = email.trim();
       final trimmedPhone = phoneNumber.trim();
+      final trimmedRef = referralCode?.trim();
       await _authRepository.register(
         firstName: firstName.trim(),
         lastName: lastName.trim(),
@@ -89,20 +95,51 @@ class OnboardingAuthViewModel extends ChangeNotifier {
         phoneNumber: trimmedPhone,
         country: country.trim(),
         password: password,
+        referralCode:
+            (trimmedRef != null && trimmedRef.isNotEmpty) ? trimmedRef : null,
       );
       _pendingEmail = trimmedEmail;
       _pendingPhone = trimmedPhone;
       await _authRepository.sendEmailVerification();
       _startResendCooldown();
-      _startCodeExpiry();
+      _startCodeExpiry(600);
     });
+  }
+
+  Future<ReferralCodeValidationResult> validateReferralCode(String code) async {
+    final trimmed = code.trim().toUpperCase();
+    if (trimmed.isEmpty) {
+      return const ReferralCodeValidationResult(valid: true);
+    }
+    final repo = _referralRepository;
+    if (repo == null) {
+      return const ReferralCodeValidationResult(
+        valid: false,
+        reason: 'Referral validation is currently unavailable.',
+      );
+    }
+    try {
+      return await repo.validateReferralCode(trimmed);
+    } catch (e) {
+      final err = AppException.from(e);
+      return ReferralCodeValidationResult(
+        valid: false,
+        reason: err.message,
+      );
+    }
   }
 
   Future<bool> sendEmailVerification() async {
     return _runGuarded(() async {
       await _authRepository.sendEmailVerification();
       _startResendCooldown();
-      _startCodeExpiry();
+      _startCodeExpiry(600);
+    });
+  }
+
+  Future<bool> verifyEmailOtp(String otpCode) async {
+    return _runGuarded(() async {
+      await _authRepository.verifyEmailOtp(otpCode.trim());
     });
   }
 

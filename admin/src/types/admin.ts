@@ -8,6 +8,42 @@ export type AdminRole =
   | 'compliance_officer'
   | 'developer';
 
+export interface DailyCashflowPoint {
+  date: string;
+  depositsNgn: number;
+  withdrawalsNgn: number;
+  depositsUsd: number;
+  withdrawalsUsd: number;
+}
+
+export interface DailyPerformancePoint {
+  date: string;
+  packageName: string;
+  dailyPercentage: number;
+}
+
+export interface OverviewRecentTransaction {
+  id: string;
+  userId: string;
+  reference: string;
+  type: string;
+  currency: CurrencyCode;
+  amount: number;
+  status: string;
+  createdAt: string | null;
+  description: string;
+}
+
+export interface OverviewActivityItem {
+  id: string;
+  userId: string;
+  title: string;
+  subtitle: string;
+  category: string;
+  amountLabel: string | null;
+  createdAt: string | null;
+}
+
 export interface OverviewMetrics {
   totalInvestors: number;
   activeSubscribers: number;
@@ -27,6 +63,11 @@ export interface OverviewMetrics {
   subscriptionRevenueUsd: number;
   pendingCommissionNgn: number;
   pendingCommissionUsd: number;
+  totalDirectReferralCommissionsNgn: number;
+  totalDirectReferralCommissionsUsd: number;
+  totalProfitShareCommissionsNgn: number;
+  totalProfitShareCommissionsUsd: number;
+  openSupportCount: number;
   pendingKycCount: number;
   pendingPerformanceCount: number;
   latestPerformance: {
@@ -35,6 +76,88 @@ export interface OverviewMetrics {
     tradingDate: string;
   } | null;
   recentAuditLogs: AuditLogRecord[];
+  recentTransactions: OverviewRecentTransaction[];
+  recentActivities: OverviewActivityItem[];
+  charts: {
+    dailyCashflow: DailyCashflowPoint[];
+    dailyPerformance: DailyPerformancePoint[];
+  };
+}
+
+export interface AdminLoginRateLimitResult {
+  allowed: boolean;
+  remainingAttempts: number;
+  retryAfterSeconds: number;
+}
+
+export type SupportStatus = 'open' | 'resolved';
+export type SupportSenderRole = 'user' | 'admin';
+
+export interface SupportConversationSummary {
+  id: string;
+  userId: string;
+  userDisplayName: string;
+  userEmail: string;
+  subject: string;
+  category: string | null;
+  reference: string | null;
+  status: SupportStatus;
+  unreadByAdminCount: number;
+  unreadByUserCount: number;
+  lastMessagePreview: string;
+  lastMessageAt: string | null;
+  lastMessageSenderRole: SupportSenderRole;
+  createdAt: string | null;
+  updatedAt: string | null;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+}
+
+export interface SupportMessageRecord {
+  id: string;
+  senderId: string;
+  senderRole: SupportSenderRole;
+  senderName: string;
+  body: string;
+  createdAt: string | null;
+}
+
+export interface InvestorBankAccountRecord {
+  id: string;
+  bankCode: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  currency: CurrencyCode;
+  isDefault: boolean;
+  isVerified: boolean;
+  createdAt: string | null;
+}
+
+export interface ReferralWalletBucket {
+  availableNgn: number;
+  availableUsd: number;
+  pendingWithdrawalsNgn: number;
+  pendingWithdrawalsUsd: number;
+  lifetimeEarnedNgn: number;
+  lifetimeEarnedUsd: number;
+  totalWithdrawnNgn: number;
+  totalWithdrawnUsd: number;
+}
+
+export interface AccountRequestRecord {
+  id: string;
+  userId: string;
+  investorName?: string;
+  investorEmail?: string;
+  type: string;
+  newEmail: string | null;
+  reason: string | null;
+  status: string;
+  resolutionReason: string | null;
+  resolvedBy: string | null;
+  resolvedAt: string | null;
+  createdAt: string | null;
 }
 
 export interface AdminInvestorSummary {
@@ -84,6 +207,19 @@ export interface AdminInvestorDetail {
     description: string;
     createdAt: string | null;
   }>;
+  bankAccounts: InvestorBankAccountRecord[];
+  referralWallets: {
+    directReferral: ReferralWalletBucket;
+    profitShare: ReferralWalletBucket;
+  } | null;
+  referralStats: {
+    totalReferrals: number;
+    activeReferrals: number;
+    referralCode: string | null;
+    referredBy: string | null;
+    referredByCode: string | null;
+  };
+  accountRequests: AccountRequestRecord[];
 }
 
 export interface KycAdminRecord {
@@ -169,16 +305,26 @@ export interface TransactionAdminRecord {
   paymentMethod: string | null;
 }
 
+export type WithdrawalType = 'profit' | 'capital' | 'direct_referral' | 'profit_share';
+
+export interface WithdrawalBankDetails {
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  bankCode: string;
+}
+
 export interface WithdrawalAdminRecord {
   id: string;
   reference: string;
   userId: string;
   investorName?: string;
-  type: 'profit' | 'capital';
+  type: WithdrawalType;
   currency: CurrencyCode;
   amount: number;
   status: string;
   destinationSummary: string;
+  bankDetails?: WithdrawalBankDetails | null;
   requestedAt: string | null;
   paidAt: string | null;
   rejectionReason: string | null;
@@ -264,6 +410,10 @@ export interface PlatformSettingsRecord {
   saturdayWindowEndMinute: number | null;
   minWithdrawalNgn: number | null;
   minWithdrawalUsd: number | null;
+  maintenanceMode: boolean;
+  maintenanceMessage: string | null;
+  supportEmail: string | null;
+  supportPhone: string | null;
   updatedAt: string | null;
   updatedBy: string | null;
 }
@@ -275,4 +425,90 @@ export interface ProviderStatusOverview {
   resendFromEmail: string | null;
   termiiConfigured: boolean;
   termiiSenderId: string | null;
+}
+
+export interface ReferralConfig {
+  configured: boolean;
+  enabled: boolean;
+  directCommissionPercent: number | null;
+  profitSharePercent: number | null;
+  referralBaseUrl: string | null;
+}
+
+export interface ReferralOverview {
+  config: ReferralConfig;
+  totalReferrals: number;
+  activeReferrals: number;
+  totalDirectCommissionsNgn: number;
+  totalDirectCommissionsUsd: number;
+  totalProfitShareCommissionsNgn: number;
+  totalProfitShareCommissionsUsd: number;
+  outstandingDirectLiabilityNgn: number;
+  outstandingDirectLiabilityUsd: number;
+  outstandingProfitShareLiabilityNgn: number;
+  outstandingProfitShareLiabilityUsd: number;
+  totalPendingWithdrawalsNgn: number;
+  totalPendingWithdrawalsUsd: number;
+  totalWithdrawnNgn: number;
+  totalWithdrawnUsd: number;
+}
+
+export interface AdminReferralRecord {
+  id: string;
+  referrerId: string;
+  referrerName: string;
+  referrerEmail: string;
+  referredUserId: string;
+  referredName: string;
+  referredEmail: string;
+  referralCodeUsed: string;
+  registeredAt: string | null;
+  subscriptionStatus: string;
+  selectedPackageId: string | null;
+  selectedPackageName: string | null;
+  investmentStatus: string;
+  totalEligibleProfitNgn: number;
+  totalEligibleProfitUsd: number;
+  totalDirectCommissionNgn: number;
+  totalDirectCommissionUsd: number;
+  totalProfitShareCommissionNgn: number;
+  totalProfitShareCommissionUsd: number;
+}
+
+export interface AdminReferralCommission {
+  id: string;
+  referrerId: string;
+  referrerName: string;
+  referrerEmail: string;
+  referredUserId: string;
+  referredName: string;
+  referredEmail: string;
+  type: 'direct_referral' | 'profit_share' | string;
+  entryKind: 'credit' | 'reversal' | 'adjustment' | string;
+  status: 'credited' | 'reversed' | 'adjusted' | string;
+  currency: CurrencyCode;
+  baseAmount: number;
+  ratePercent: number;
+  commissionAmount: number;
+  shortfall: number;
+  sourceCollection: string;
+  sourceId: string;
+  packageId: string | null;
+  packageName: string | null;
+  originalCommissionId: string | null;
+  reversalReason: string | null;
+  createdAt: string | null;
+}
+
+export interface UpdateReferralConfigInput {
+  enabled: boolean;
+  directCommissionPercent: number;
+  profitSharePercent: number;
+  referralBaseUrl: string | null;
+  reason: string;
+}
+
+export interface ReverseReferralCommissionInput {
+  commissionId: string;
+  reason: string;
 }

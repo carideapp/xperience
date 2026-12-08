@@ -96,6 +96,7 @@ class _PerformanceDetailsScreenState extends State<PerformanceDetailsScreen> {
     final typography = context.typography;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(title: 'Performance details'),
       body: _buildBody(context, colors, typography),
     );
@@ -140,11 +141,6 @@ class _PerformanceDetailsScreenState extends State<PerformanceDetailsScreen> {
       );
     }
 
-    final isPositive = record.dailyPercentage >= 0;
-    final pctColor = record.dailyPercentage == 0
-        ? colors.textPrimary
-        : (isPositive ? colors.success : colors.error);
-
     final impactText =
         record.investmentImpactAmount != null && record.currency != null
             ? AppFormatters.formatCurrency(
@@ -158,6 +154,7 @@ class _PerformanceDetailsScreenState extends State<PerformanceDetailsScreen> {
         ? colors.textSecondary
         : (record.investmentImpactAmount! >= 0 ? colors.success : colors.error);
 
+    final statusLabel = _formatStatus(record.status);
     final notes = record.notes?.trim();
 
     return SingleChildScrollView(
@@ -165,38 +162,67 @@ class _PerformanceDetailsScreenState extends State<PerformanceDetailsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            AppFormatters.formatDate(record.tradingDate),
-            style: typography.sectionTitle,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text('Reported daily percentage', style: typography.bodyMuted),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            AppFormatters.formatPercentage(record.dailyPercentage),
-            style: typography.financialHero.copyWith(color: pctColor),
+          _PerformanceDetailHeroCard(
+            record: record,
+            statusLabel: statusLabel,
+            impactText: impactText,
           ),
           const SizedBox(height: AppSpacing.lg),
-          XfxKeyValueRow(
-            label: 'Package',
-            value: record.packageName,
-          ),
-          XfxKeyValueRow(
-            label: 'Applicable investment',
-            value: record.investmentReference ?? 'Package-wide',
-          ),
-          XfxKeyValueRow(
-            label: 'Investment impact',
-            value: impactText,
-            valueColor: impactColor,
-          ),
-          XfxKeyValueRow(
-            label: 'Record status',
-            value: _formatStatus(record.status),
-            showDivider: false,
+          XfxCard(
+            elevated: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: AppSpacing.iconBadgeSize,
+                      height: AppSpacing.iconBadgeSize,
+                      decoration: BoxDecoration(
+                        color: colors.accentTintSurface,
+                        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.receipt_long_outlined,
+                        size: AppSpacing.iconSm,
+                        color: colors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Text(
+                        'Record breakdown',
+                        style: typography.cardTitle,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                XfxKeyValueRow(
+                  label: 'Package',
+                  value: record.packageName,
+                ),
+                XfxKeyValueRow(
+                  label: 'Applicable investment',
+                  value: record.investmentReference ?? 'Package-wide',
+                ),
+                XfxKeyValueRow(
+                  label: 'Investment impact',
+                  value: impactText,
+                  valueColor: impactColor,
+                ),
+                XfxKeyValueRow(
+                  label: 'Record status',
+                  value: statusLabel,
+                  showDivider: false,
+                ),
+              ],
+            ),
           ),
           if (notes != null && notes.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
             XfxBanner(
               variant: XfxBannerVariant.neutral,
               message: 'Performance note: $notes',
@@ -221,7 +247,212 @@ class _PerformanceDetailsScreenState extends State<PerformanceDetailsScreen> {
             variant: XfxButtonVariant.secondary,
             onPressed: () => Navigator.of(context).maybePop(),
           ),
+          const SizedBox(height: AppSpacing.lg),
         ],
+      ),
+    );
+  }
+}
+
+class _PerformanceDetailHeroCard extends StatelessWidget {
+  const _PerformanceDetailHeroCard({
+    required this.record,
+    required this.statusLabel,
+    required this.impactText,
+  });
+
+  final PerformanceRecord record;
+  final String statusLabel;
+  final String impactText;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final typography = context.typography;
+
+    final pct = record.dailyPercentage;
+    final trendIcon = pct == 0
+        ? Icons.remove_rounded
+        : (pct > 0 ? Icons.north_east_rounded : Icons.south_east_rounded);
+    final trendColor = pct == 0
+        ? colors.heroTextMuted
+        : (pct > 0 ? colors.heroAccent : colors.errorSurface);
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            colors.heroGradientStart,
+            colors.heroGradientEnd,
+          ],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.cardShadow,
+            blurRadius: AppSpacing.cardShadowBlur,
+            offset: const Offset(0, AppSpacing.cardShadowOffsetY),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -AppSpacing.xxxl,
+              top: -AppSpacing.xxxl,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSpacing.huge * 2.8,
+                  height: AppSpacing.huge * 2.8,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.heroSurface,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: -AppSpacing.huge,
+              bottom: -AppSpacing.huge,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSpacing.huge * 2.2,
+                  height: AppSpacing.huge * 2.2,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.heroSurface,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md,
+                            vertical: AppSpacing.xs,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.heroSurface,
+                            borderRadius: BorderRadius.circular(
+                              AppSpacing.radiusPill,
+                            ),
+                            border: Border.all(
+                              color: colors.heroBorder,
+                              width: AppSpacing.borderHairline,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.calendar_today_outlined,
+                                size: AppSpacing.iconXs,
+                                color: colors.heroAccent,
+                              ),
+                              const SizedBox(width: AppSpacing.xs),
+                              Flexible(
+                                child: Text(
+                                  AppFormatters.formatDate(record.tradingDate),
+                                  style: typography.captionStrong.copyWith(
+                                    color: colors.onPrimary,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.heroAccent,
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.radiusPill,
+                          ),
+                        ),
+                        child: Text(
+                          statusLabel,
+                          style: typography.captionStrong.copyWith(
+                            color: colors.onHeroAccent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    'Reported daily percentage',
+                    style: typography.bodyMuted.copyWith(
+                      color: colors.heroTextMuted,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      AppFormatters.formatPercentage(pct),
+                      style: typography.financialHero.copyWith(
+                        color: colors.onPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.heroSurface,
+                      borderRadius: BorderRadius.circular(
+                        AppSpacing.radiusPill,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          trendIcon,
+                          size: AppSpacing.iconXs,
+                          color: trendColor,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Flexible(
+                          child: Text(
+                            'Investment impact · $impactText',
+                            style: typography.captionStrong.copyWith(
+                              color: trendColor,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

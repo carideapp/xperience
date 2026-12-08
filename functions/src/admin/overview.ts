@@ -10,6 +10,65 @@ const PENDING_WITHDRAWAL_STATUSES = new Set([
   'processing',
 ]);
 
+export interface DailyCashflowPoint {
+  date: string;
+  depositsNgn: number;
+  withdrawalsNgn: number;
+  depositsUsd: number;
+  withdrawalsUsd: number;
+}
+
+export function buildDailyCashflowSeries(params: {
+  now: Date;
+  days?: number;
+  deposits: ReadonlyArray<{ dateIso: string | null; currency: string; amount: number }>;
+  withdrawals: ReadonlyArray<{ dateIso: string | null; currency: string; amount: number }>;
+}): DailyCashflowPoint[] {
+  const days = Math.max(1, Math.min(90, Math.floor(params.days ?? 14)));
+  const buckets = new Map<string, DailyCashflowPoint>();
+  const orderedKeys: string[] = [];
+
+  const utcToday = Date.UTC(
+    params.now.getUTCFullYear(),
+    params.now.getUTCMonth(),
+    params.now.getUTCDate()
+  );
+
+  for (let i = days - 1; i >= 0; i--) {
+    const key = new Date(utcToday - i * 86_400_000).toISOString().slice(0, 10);
+    orderedKeys.push(key);
+    buckets.set(key, {
+      date: key,
+      depositsNgn: 0,
+      withdrawalsNgn: 0,
+      depositsUsd: 0,
+      withdrawalsUsd: 0,
+    });
+  }
+
+  for (const dep of params.deposits) {
+    if (!dep.dateIso || !Number.isFinite(dep.amount) || dep.amount <= 0) continue;
+    const key = dep.dateIso.slice(0, 10);
+    const point = buckets.get(key);
+    if (!point) continue;
+    const cur = dep.currency.toUpperCase();
+    if (cur === 'NGN') point.depositsNgn = roundMoney(point.depositsNgn + dep.amount);
+    if (cur === 'USD') point.depositsUsd = roundMoney(point.depositsUsd + dep.amount);
+  }
+
+  for (const wd of params.withdrawals) {
+    if (!wd.dateIso || !Number.isFinite(wd.amount) || wd.amount <= 0) continue;
+    const key = wd.dateIso.slice(0, 10);
+    const point = buckets.get(key);
+    if (!point) continue;
+    const cur = wd.currency.toUpperCase();
+    if (cur === 'NGN') point.withdrawalsNgn = roundMoney(point.withdrawalsNgn + wd.amount);
+    if (cur === 'USD') point.withdrawalsUsd = roundMoney(point.withdrawalsUsd + wd.amount);
+  }
+
+  return orderedKeys.map((k) => buckets.get(k)!);
+}
+
 export const adminGetOverviewMetrics = onCall(async (request) => {
   requireAdminPermission(request, 'view_overview');
 
@@ -23,16 +82,22 @@ export const adminGetOverviewMetrics = onCall(async (request) => {
     kycSnap,
     perfSnap,
     auditSnap,
+    openSupportSnap,
+    refCommSnap,
+    activitySnap,
   ] = await Promise.all([
     db.collection('users').get(),
     db.collection('subscriptions').get(),
-    db.collection('wallet_transactions').get(),
+    db.collection('wallet_transactions').orderBy('createdAt', 'desc').get(),
     db.collection('investments').get(),
     db.collection('withdrawals').get(),
     db.collection('commissions').get(),
     db.collection('kyc_records').get(),
     db.collection('performance_records').orderBy('createdAt', 'desc').get(),
     db.collection('audit_logs').orderBy('createdAt', 'desc').limit(10).get(),
+    db.collection('support_conversations').where('status', '==', 'open').get(),
+    db.collection('referral_commissions').get(),
+    db.collection('activity_feed').orderBy('createdAt', 'desc').limit(10).get(),
   ]);
 
   let totalInvestors = 0;
@@ -49,7 +114,8 @@ export const adminGetOverviewMetrics = onCall(async (request) => {
   let smartproSubscribers = 0;
   let subscriptionRevenueNgn = 0;
   let subscriptionRevenueUsd = 0;
-  const nowMs = Date.now();
+  const now = new Date();
+  const nowMs = now.getTime();
 
   for (const doc of subsSnap.docs) {
     const d = doc.data();
@@ -73,6 +139,8 @@ export const adminGetOverviewMetrics = onCall(async (request) => {
 
   let verifiedDepositsNgn = 0;
   let verifiedDepositsUsd = 0;
+  const depositPoints: Array<{ dateIso: string | null; currency: string; amount: number }> = [];
+
   for (const doc of txSnap.docs) {
     const d = doc.data();
     if (d.type === 'deposit' && d.status === 'successful') {
@@ -80,8 +148,28 @@ export const adminGetOverviewMetrics = onCall(async (request) => {
       const amount = Number(d.amount ?? 0);
       if (currency === 'NGN') verifiedDepositsNgn += amount;
       if (currency === 'USD') verifiedDepositsUsd += amount;
+      depositPoints.push({
+        dateIso: toIso(d.verifiedAt ?? d.createdAt),
+        currency,
+        amount,
+      });
     }
   }
+
+  const recentTransactions = txSnap.docs.slice(0, 10).map((doc) => {
+    const d = doc.data();
+    return {
+      id: doc.id,
+      userId: String(d.userId ?? ''),
+      reference: String(d.reference ?? doc.id),
+      type: String(d.type ?? ''),
+      currency: (String(d.currency ?? 'NGN').toUpperCase() === 'USD' ? 'USD' : 'NGN') as 'NGN' | 'USD',
+      amount: roundMoney(Number(d.amount ?? 0)),
+      status: String(d.status ?? ''),
+      createdAt: toIso(d.createdAt),
+      description: String(d.description ?? ''),
+    };
+  });
 
   let activeCapitalNgn = 0;
   let activeCapitalUsd = 0;
@@ -100,6 +188,7 @@ export const adminGetOverviewMetrics = onCall(async (request) => {
   let pendingWithdrawalsUsd = 0;
   let completedWithdrawalsNgn = 0;
   let completedWithdrawalsUsd = 0;
+  const withdrawalPoints: Array<{ dateIso: string | null; currency: string; amount: number }> = [];
 
   for (const doc of wdSnap.docs) {
     const d = doc.data();
@@ -114,6 +203,11 @@ export const adminGetOverviewMetrics = onCall(async (request) => {
     } else if (status === 'paid') {
       if (currency === 'NGN') completedWithdrawalsNgn += amount;
       if (currency === 'USD') completedWithdrawalsUsd += amount;
+      withdrawalPoints.push({
+        dateIso: toIso(d.paidAt ?? d.requestedAt),
+        currency,
+        amount,
+      });
     }
   }
 
@@ -126,6 +220,32 @@ export const adminGetOverviewMetrics = onCall(async (request) => {
       const amount = Number(d.commissionAmount ?? 0);
       if (currency === 'NGN') pendingCommissionNgn += amount;
       if (currency === 'USD') pendingCommissionUsd += amount;
+    }
+  }
+
+  let totalDirectReferralCommissionsNgn = 0;
+  let totalDirectReferralCommissionsUsd = 0;
+  let totalProfitShareCommissionsNgn = 0;
+  let totalProfitShareCommissionsUsd = 0;
+  for (const doc of refCommSnap.docs) {
+    const d = doc.data();
+    const type = String(d.type ?? '');
+    const currency = String(d.currency ?? 'NGN').toUpperCase();
+    const amount = Number(d.commissionAmount ?? 0);
+    if (!Number.isFinite(amount)) continue;
+
+    if (type === 'direct_referral') {
+      if (currency === 'USD') {
+        totalDirectReferralCommissionsUsd = roundMoney(totalDirectReferralCommissionsUsd + amount);
+      } else {
+        totalDirectReferralCommissionsNgn = roundMoney(totalDirectReferralCommissionsNgn + amount);
+      }
+    } else if (type === 'profit_share') {
+      if (currency === 'USD') {
+        totalProfitShareCommissionsUsd = roundMoney(totalProfitShareCommissionsUsd + amount);
+      } else {
+        totalProfitShareCommissionsNgn = roundMoney(totalProfitShareCommissionsNgn + amount);
+      }
     }
   }
 
@@ -143,18 +263,35 @@ export const adminGetOverviewMetrics = onCall(async (request) => {
     dailyPercentage: number;
     tradingDate: string;
   } | null = null;
+  const approvedPerformanceList: Array<{
+    date: string;
+    packageName: string;
+    dailyPercentage: number;
+  }> = [];
 
   for (const doc of perfSnap.docs) {
     const d = doc.data();
     if (d.status === 'pending_approval') {
       pendingPerformanceCount += 1;
     }
-    if (!latestPerformance && (d.status === 'approved' || d.status === 'revised')) {
-      latestPerformance = {
-        packageName: String(d.packageName ?? d.packageId ?? ''),
-        dailyPercentage: Number(d.dailyPercentage ?? 0),
-        tradingDate: toIso(d.tradingDate) ?? toIso(d.createdAt) ?? '',
-      };
+    if (d.status === 'approved' || d.status === 'revised') {
+      const tradingDateIso = toIso(d.tradingDate) ?? toIso(d.createdAt) ?? '';
+      const packageName = String(d.packageName ?? d.packageId ?? '');
+      const dailyPercentage = Number(d.dailyPercentage ?? 0);
+      if (!latestPerformance) {
+        latestPerformance = {
+          packageName,
+          dailyPercentage,
+          tradingDate: tradingDateIso,
+        };
+      }
+      if (approvedPerformanceList.length < 14) {
+        approvedPerformanceList.push({
+          date: tradingDateIso.slice(0, 10),
+          packageName,
+          dailyPercentage,
+        });
+      }
     }
   }
 
@@ -172,6 +309,28 @@ export const adminGetOverviewMetrics = onCall(async (request) => {
       createdAt: toIso(d.createdAt),
     };
   });
+
+  const recentActivities = activitySnap.docs.map((doc) => {
+    const d = doc.data();
+    return {
+      id: doc.id,
+      userId: String(d.userId ?? ''),
+      title: String(d.title ?? ''),
+      subtitle: String(d.subtitle ?? ''),
+      category: String(d.category ?? ''),
+      amountLabel: (d.amountLabel as string | null) ?? null,
+      createdAt: toIso(d.createdAt),
+    };
+  });
+
+  const dailyCashflow = buildDailyCashflowSeries({
+    now,
+    days: 14,
+    deposits: depositPoints,
+    withdrawals: withdrawalPoints,
+  });
+
+  const dailyPerformance = approvedPerformanceList.reverse();
 
   return {
     totalInvestors,
@@ -192,9 +351,20 @@ export const adminGetOverviewMetrics = onCall(async (request) => {
     subscriptionRevenueUsd: roundMoney(subscriptionRevenueUsd),
     pendingCommissionNgn: roundMoney(pendingCommissionNgn),
     pendingCommissionUsd: roundMoney(pendingCommissionUsd),
+    totalDirectReferralCommissionsNgn: roundMoney(totalDirectReferralCommissionsNgn),
+    totalDirectReferralCommissionsUsd: roundMoney(totalDirectReferralCommissionsUsd),
+    totalProfitShareCommissionsNgn: roundMoney(totalProfitShareCommissionsNgn),
+    totalProfitShareCommissionsUsd: roundMoney(totalProfitShareCommissionsUsd),
+    openSupportCount: openSupportSnap.size,
     pendingKycCount,
     pendingPerformanceCount,
     latestPerformance,
     recentAuditLogs,
+    recentTransactions,
+    recentActivities,
+    charts: {
+      dailyCashflow,
+      dailyPerformance,
+    },
   };
 });

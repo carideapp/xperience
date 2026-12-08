@@ -119,7 +119,7 @@ export function InvestorsListPage() {
       key: 'actions',
       header: 'Actions',
       render: (row) => (
-        <Link to={`/investors/${row.uid}`} className="btn btn-secondary btn-sm">
+        <Link to={`/users/${row.uid}`} className="btn btn-secondary btn-sm">
           View Details
         </Link>
       ),

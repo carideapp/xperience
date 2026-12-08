@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ROLE_PERMISSIONS = exports.ADMIN_ROLES = void 0;
 exports.isValidAdminRole = isValidAdminRole;
+exports.hasAdminPermission = hasAdminPermission;
 exports.assertAdminPermission = assertAdminPermission;
 exports.requireAdminPermission = requireAdminPermission;
 exports.toIso = toIso;
@@ -32,10 +33,14 @@ exports.ROLE_PERMISSIONS = {
         'approve_performance',
         'view_commissions',
         'manage_commissions',
+        'view_referrals',
+        'manage_referrals',
         'manage_admins',
         'view_audit_logs',
         'manage_platform_settings',
         'view_provider_status',
+        'view_support',
+        'manage_support',
     ],
     finance_admin: [
         'view_overview',
@@ -46,6 +51,8 @@ exports.ROLE_PERMISSIONS = {
         'manage_withdrawals',
         'view_commissions',
         'manage_commissions',
+        'view_referrals',
+        'manage_referrals',
     ],
     investment_manager: [
         'view_overview',
@@ -58,12 +65,17 @@ exports.ROLE_PERMISSIONS = {
         'view_investors',
         'manage_investor_status',
         'view_subscriptions',
+        'view_referrals',
+        'view_support',
+        'manage_support',
     ],
     compliance_officer: [
         'view_overview',
         'view_investors',
         'review_kyc',
         'view_finance',
+        'view_referrals',
+        'view_support',
     ],
     developer: [
         'view_overview',
@@ -73,6 +85,9 @@ exports.ROLE_PERMISSIONS = {
 };
 function isValidAdminRole(value) {
     return typeof value === 'string' && exports.ADMIN_ROLES.includes(value);
+}
+function hasAdminPermission(role, permission) {
+    return exports.ROLE_PERMISSIONS[role].includes(permission);
 }
 function assertAdminPermission(roleClaim, permission) {
     if (!isValidAdminRole(roleClaim)) {

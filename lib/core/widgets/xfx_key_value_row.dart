@@ -28,30 +28,39 @@ class XfxKeyValueRow extends StatelessWidget {
 
     final row = Padding(
       padding: AppSpacing.listItemPadding,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: typography.body),
-                if (subtitle != null) ...[
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(subtitle!, style: typography.caption),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Text(
-            value,
-            style: typography.financialRow.copyWith(
-              color: valueColor ?? colors.textPrimary,
-            ),
-            textAlign: TextAlign.end,
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final maxValueWidth = constraints.maxWidth * 0.58;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: typography.body),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(subtitle!, style: typography.caption),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxValueWidth),
+                child: Text(
+                  value,
+                  style: typography.financialRow.copyWith(
+                    color: valueColor ?? colors.textPrimary,
+                  ),
+                  textAlign: TextAlign.end,
+                  softWrap: true,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
 

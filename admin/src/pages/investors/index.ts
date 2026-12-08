@@ -1,3 +1,4 @@
-export * from './InvestorDetailPage';
-export * from './InvestorsListPage';
-export * from './KycQueuePage';
+export { InvestorDetailPage } from './InvestorDetailPage';
+export { InvestorsListPage } from './InvestorsListPage';
+export { KycQueuePage } from './KycQueuePage';
+export { UsersPage } from './UsersPage';

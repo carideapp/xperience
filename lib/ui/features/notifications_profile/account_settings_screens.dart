@@ -25,7 +25,7 @@ class AccountSettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
+    final colors = context.colors;
 
     return ListenableBuilder(
       listenable: viewModel,
@@ -34,108 +34,141 @@ class AccountSettingsScreen extends StatelessWidget {
         final langLabel = _languageLabel(profile?.preferredLanguage ?? 'en');
         final isClosurePending = profile?.accountStatus == 'closure_pending';
 
+        final preferenceItems = <_SettingsMenuItemData>[
+          _SettingsMenuItemData(
+            icon: Icons.notifications_outlined,
+            title: 'Notification preferences',
+            subtitle: 'Choose how you hear from us',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    NotificationPreferencesScreen(viewModel: viewModel),
+              ),
+            ),
+          ),
+          _SettingsMenuItemData(
+            icon: Icons.language_rounded,
+            title: 'Language',
+            subtitle: langLabel,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    LanguagePreferencesScreen(viewModel: viewModel),
+              ),
+            ),
+          ),
+          _SettingsMenuItemData(
+            icon: Icons.privacy_tip_outlined,
+            title: 'Privacy settings',
+            subtitle: 'Manage optional data preferences',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PrivacySettingsScreen(viewModel: viewModel),
+              ),
+            ),
+          ),
+        ];
+
+        final legalItems = <_SettingsMenuItemData>[
+          _SettingsMenuItemData(
+            icon: Icons.description_outlined,
+            title: 'Terms and conditions',
+            subtitle: 'Read the current terms',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const LegalDocumentScreen.terms(),
+              ),
+            ),
+          ),
+          _SettingsMenuItemData(
+            icon: Icons.policy_outlined,
+            title: 'Privacy policy',
+            subtitle: 'How your information is handled',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const LegalDocumentScreen.privacy(),
+              ),
+            ),
+          ),
+          _SettingsMenuItemData(
+            icon: Icons.warning_amber_rounded,
+            title: 'Risk disclosure',
+            subtitle: 'Understand investment risks',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const LegalDocumentScreen.risk(),
+              ),
+            ),
+          ),
+        ];
+
+        final supportAccountItems = <_SettingsMenuItemData>[
+          _SettingsMenuItemData(
+            icon: Icons.help_outline_rounded,
+            title: 'Help and support',
+            subtitle: 'Find answers or contact the team',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => HelpAndSupportScreen(viewModel: viewModel),
+              ),
+            ),
+          ),
+          _SettingsMenuItemData(
+            icon: Icons.no_accounts_outlined,
+            title: 'Account closure',
+            subtitle: isClosurePending
+                ? 'Closure request pending review'
+                : 'Request closure securely',
+            destructive: true,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => isClosurePending
+                    ? const ClosurePendingScreen()
+                    : ClosureRequestScreen(viewModel: viewModel),
+              ),
+            ),
+          ),
+        ];
+
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: const XfxAppBar(showBrandTitle: true),
           body: ListView(
             padding: AppSpacing.screenPadding,
             children: [
-              Text('Account settings', style: typography.pageTitle),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Your preferences, legal information and support.',
-                style: typography.bodyMuted,
+              _SettingsHeroCard(
+                title: 'Account settings',
+                subtitle: 'Your preferences, legal information and support.',
+                pillIcon: Icons.tune_rounded,
+                pillLabel: 'Language · $langLabel',
               ),
               const SizedBox(height: AppSpacing.lg),
-              XfxNavRow(
-                title: 'Notification preferences',
-                subtitle: 'Choose how you hear from us',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        NotificationPreferencesScreen(viewModel: viewModel),
-                  ),
-                ),
+              _SettingsSectionGroup(
+                title: 'Preferences',
+                items: preferenceItems,
               ),
-              XfxNavRow(
-                title: 'Language',
-                subtitle: langLabel,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        LanguagePreferencesScreen(viewModel: viewModel),
-                  ),
-                ),
+              const SizedBox(height: AppSpacing.lg),
+              _SettingsSectionGroup(
+                title: 'Legal & disclosures',
+                items: legalItems,
               ),
-              XfxNavRow(
-                title: 'Privacy settings',
-                subtitle: 'Manage optional data preferences',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => PrivacySettingsScreen(viewModel: viewModel),
-                  ),
-                ),
-              ),
-              XfxNavRow(
-                title: 'Terms and conditions',
-                subtitle: 'Read the current terms',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const LegalDocumentScreen.terms(),
-                  ),
-                ),
-              ),
-              XfxNavRow(
-                title: 'Privacy policy',
-                subtitle: 'How your information is handled',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const LegalDocumentScreen.privacy(),
-                  ),
-                ),
-              ),
-              XfxNavRow(
-                title: 'Risk disclosure',
-                subtitle: 'Understand investment risks',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const LegalDocumentScreen.risk(),
-                  ),
-                ),
-              ),
-              XfxNavRow(
-                title: 'Help and support',
-                subtitle: 'Find answers or contact the team',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => HelpAndSupportScreen(viewModel: viewModel),
-                  ),
-                ),
-              ),
-              XfxNavRow(
-                title: 'Account closure',
-                subtitle: isClosurePending
-                    ? 'Closure request pending review'
-                    : 'Request closure securely',
-                showDivider: false,
-                destructive: true,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => isClosurePending
-                        ? const ClosurePendingScreen()
-                        : ClosureRequestScreen(viewModel: viewModel),
-                  ),
-                ),
+              const SizedBox(height: AppSpacing.lg),
+              _SettingsSectionGroup(
+                title: 'Support & account',
+                items: supportAccountItems,
               ),
               const SizedBox(height: AppSpacing.xl),
               XfxButton(
                 label: 'Sign out',
+                variant: XfxButtonVariant.outline,
+                icon: Icons.logout_rounded,
                 onPressed: () => showLogoutConfirmationSheet(
                   context: context,
                   viewModel: viewModel,
                   onSignedOut: onSignedOut,
                 ),
               ),
-              const SizedBox(height: AppSpacing.xl),
+              const SizedBox(height: AppSpacing.xxl),
             ],
           ),
         );
@@ -190,6 +223,7 @@ class _NotificationPreferencesScreenState
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final typography = context.typography;
 
     return ListenableBuilder(
@@ -197,66 +231,109 @@ class _NotificationPreferencesScreenState
       builder: (context, _) {
         final vm = widget.viewModel;
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: const XfxAppBar(showBrandTitle: true),
           body: ListView(
             padding: AppSpacing.screenPadding,
             children: [
-              Text('Notification preferences', style: typography.pageTitle),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Security and essential financial notices remain enabled.',
-                style: typography.bodyMuted,
+              const _SettingsHeroCard(
+                title: 'Notification preferences',
+                subtitle:
+                    'Security and essential financial notices remain enabled.',
+                pillIcon: Icons.notifications_active_outlined,
+                pillLabel: 'Alert channels',
               ),
               const SizedBox(height: AppSpacing.lg),
               XfxCard(
-                child: Column(
+                elevated: true,
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Essential account notices',
-                      style: typography.cardTitle,
+                    Container(
+                      width: AppSpacing.iconBadgeSize,
+                      height: AppSpacing.iconBadgeSize,
+                      decoration: BoxDecoration(
+                        color: colors.successSurface,
+                        borderRadius:
+                            BorderRadius.circular(AppSpacing.radiusMd),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.shield_outlined,
+                        size: AppSpacing.iconSm,
+                        color: colors.success,
+                      ),
                     ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      'Always on · Financial and security updates',
-                      style: typography.bodyMuted,
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Essential account notices',
+                            style: typography.cardTitle,
+                          ),
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            'Always on · Financial and security updates',
+                            style: typography.bodyMuted,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              _PreferenceToggleRow(
-                title: 'Push notifications',
-                value: _pushEnabled,
-                onChanged: (v) => setState(() {
-                  _pushEnabled = v;
-                  _saved = false;
-                }),
-              ),
-              _PreferenceToggleRow(
-                title: 'Email updates',
-                value: _emailEnabled,
-                onChanged: (v) => setState(() {
-                  _emailEnabled = v;
-                  _saved = false;
-                }),
-              ),
-              _PreferenceToggleRow(
-                title: 'Performance alerts',
-                value: _performanceAlerts,
-                onChanged: (v) => setState(() {
-                  _performanceAlerts = v;
-                  _saved = false;
-                }),
-              ),
-              _PreferenceToggleRow(
-                title: 'Product announcements',
-                value: _marketingEnabled,
-                showDivider: false,
-                onChanged: (v) => setState(() {
-                  _marketingEnabled = v;
-                  _saved = false;
-                }),
+              XfxCard(
+                elevated: true,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _PreferenceToggleRow(
+                      icon: Icons.notifications_outlined,
+                      title: 'Push notifications',
+                      value: _pushEnabled,
+                      onChanged: (v) => setState(() {
+                        _pushEnabled = v;
+                        _saved = false;
+                      }),
+                    ),
+                    _PreferenceToggleRow(
+                      icon: Icons.email_outlined,
+                      title: 'Email updates',
+                      value: _emailEnabled,
+                      onChanged: (v) => setState(() {
+                        _emailEnabled = v;
+                        _saved = false;
+                      }),
+                    ),
+                    _PreferenceToggleRow(
+                      icon: Icons.insights_rounded,
+                      title: 'Performance alerts',
+                      value: _performanceAlerts,
+                      onChanged: (v) => setState(() {
+                        _performanceAlerts = v;
+                        _saved = false;
+                      }),
+                    ),
+                    _PreferenceToggleRow(
+                      icon: Icons.campaign_outlined,
+                      title: 'Product announcements',
+                      value: _marketingEnabled,
+                      showDivider: false,
+                      onChanged: (v) => setState(() {
+                        _marketingEnabled = v;
+                        _saved = false;
+                      }),
+                    ),
+                  ],
+                ),
               ),
               if (_saved) ...[
                 const SizedBox(height: AppSpacing.md),
@@ -278,6 +355,7 @@ class _NotificationPreferencesScreenState
                 isLoading: vm.isSubmitting,
                 onPressed: _save,
               ),
+              const SizedBox(height: AppSpacing.xxl),
             ],
           ),
         );
@@ -315,6 +393,7 @@ class _LanguagePreferencesScreenState extends State<LanguagePreferencesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final typography = context.typography;
 
     return ListenableBuilder(
@@ -322,39 +401,71 @@ class _LanguagePreferencesScreenState extends State<LanguagePreferencesScreen> {
       builder: (context, _) {
         final vm = widget.viewModel;
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: const XfxAppBar(showBrandTitle: true),
           body: ListView(
             padding: AppSpacing.screenPadding,
             children: [
-              Text('Language', style: typography.pageTitle),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Choose from supported interface languages.',
-                style: typography.bodyMuted,
+              const _SettingsHeroCard(
+                title: 'Language',
+                subtitle: 'Choose from supported interface languages.',
+                pillIcon: Icons.language_rounded,
+                pillLabel: 'Interface language',
               ),
               const SizedBox(height: AppSpacing.lg),
               XfxCard(
-                bordered: true,
+                elevated: true,
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 onTap: () => setState(() {
                   _selectedCode = 'en';
                   _saved = false;
                 }),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    Text('English', style: typography.cardTitle),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      'Selected · Currently supported',
-                      style: typography.bodyMuted,
+                    Container(
+                      width: AppSpacing.iconBadgeSize,
+                      height: AppSpacing.iconBadgeSize,
+                      decoration: BoxDecoration(
+                        color: colors.accentTintSurface,
+                        borderRadius:
+                            BorderRadius.circular(AppSpacing.radiusMd),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.language_rounded,
+                        size: AppSpacing.iconSm,
+                        color: colors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('English', style: typography.cardTitle),
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            'Selected · Currently supported',
+                            style: typography.bodyMuted,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.check_circle_rounded,
+                      size: AppSpacing.iconMd,
+                      color: colors.primary,
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              Text(
-                'Additional languages appear here only when supported by the platform.',
-                style: typography.bodyMuted,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                child: Text(
+                  'Additional languages appear here only when supported by the platform.',
+                  style: typography.bodyMuted,
+                ),
               ),
               if (_saved) ...[
                 const SizedBox(height: AppSpacing.md),
@@ -376,6 +487,7 @@ class _LanguagePreferencesScreenState extends State<LanguagePreferencesScreen> {
                 isLoading: vm.isSubmitting,
                 onPressed: _save,
               ),
+              const SizedBox(height: AppSpacing.xxl),
             ],
           ),
         );
@@ -425,6 +537,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final typography = context.typography;
 
     return ListenableBuilder(
@@ -432,65 +545,119 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
       builder: (context, _) {
         final vm = widget.viewModel;
         return XfxScaffold(
+          backgroundColor: colors.surface,
           appBar: const XfxAppBar(showBrandTitle: true),
           body: ListView(
             padding: AppSpacing.screenPadding,
             children: [
-              Text('Privacy settings', style: typography.pageTitle),
-              const SizedBox(height: AppSpacing.xs),
-              Text('Control optional data use.', style: typography.bodyMuted),
+              const _SettingsHeroCard(
+                title: 'Privacy settings',
+                subtitle: 'Control optional data use.',
+                pillIcon: Icons.privacy_tip_outlined,
+                pillLabel: 'Data & privacy controls',
+              ),
               const SizedBox(height: AppSpacing.lg),
               XfxCard(
-                child: Column(
+                elevated: true,
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Required account data', style: typography.cardTitle),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      'Used to operate your account and meet legal obligations.',
-                      style: typography.bodyMuted,
+                    Container(
+                      width: AppSpacing.iconBadgeSize,
+                      height: AppSpacing.iconBadgeSize,
+                      decoration: BoxDecoration(
+                        color: colors.infoSurface,
+                        borderRadius:
+                            BorderRadius.circular(AppSpacing.radiusMd),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.lock_outline_rounded,
+                        size: AppSpacing.iconSm,
+                        color: colors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Required account data',
+                            style: typography.cardTitle,
+                          ),
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            'Used to operate your account and meet legal obligations.',
+                            style: typography.bodyMuted,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              _PreferenceToggleRow(
-                title: 'Optional usage analytics',
-                value: _usageAnalytics,
-                onChanged: (v) => setState(() {
-                  _usageAnalytics = v;
-                  _saved = false;
-                }),
-              ),
-              _PreferenceToggleRow(
-                title: 'Marketing preferences',
-                value: _marketingEnabled,
-                onChanged: (v) => setState(() {
-                  _marketingEnabled = v;
-                  _saved = false;
-                }),
-              ),
-              XfxNavRow(
-                title: 'Privacy policy',
-                subtitle: 'Review data handling and your rights',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const LegalDocumentScreen.privacy(),
-                  ),
+              XfxCard(
+                elevated: true,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _PreferenceToggleRow(
+                      icon: Icons.analytics_outlined,
+                      title: 'Optional usage analytics',
+                      value: _usageAnalytics,
+                      onChanged: (v) => setState(() {
+                        _usageAnalytics = v;
+                        _saved = false;
+                      }),
+                    ),
+                    _PreferenceToggleRow(
+                      icon: Icons.campaign_outlined,
+                      title: 'Marketing preferences',
+                      value: _marketingEnabled,
+                      showDivider: false,
+                      onChanged: (v) => setState(() {
+                        _marketingEnabled = v;
+                        _saved = false;
+                      }),
+                    ),
+                  ],
                 ),
               ),
-              XfxNavRow(
-                title: 'Request account data',
-                subtitle: 'Contact support securely',
-                showDivider: false,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ContactSupportScreen(
-                      viewModel: vm,
-                      initialCategory: 'Privacy & data',
+              const SizedBox(height: AppSpacing.md),
+              _SettingsSectionGroup(
+                title: 'Data & documentation',
+                items: [
+                  _SettingsMenuItemData(
+                    icon: Icons.policy_outlined,
+                    title: 'Privacy policy',
+                    subtitle: 'Review data handling and your rights',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LegalDocumentScreen.privacy(),
+                      ),
                     ),
                   ),
-                ),
+                  _SettingsMenuItemData(
+                    icon: Icons.download_outlined,
+                    title: 'Request account data',
+                    subtitle: 'Contact support securely',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ContactSupportScreen(
+                          viewModel: vm,
+                          initialCategory: 'Privacy & data',
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               if (_saved) ...[
                 const SizedBox(height: AppSpacing.md),
@@ -512,6 +679,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                 isLoading: vm.isSubmitting,
                 onPressed: _save,
               ),
+              const SizedBox(height: AppSpacing.xxl),
             ],
           ),
         );
@@ -538,11 +706,14 @@ class LegalDocumentScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final typography = context.typography;
 
     final (
       String title,
       String subtitle,
+      String pillLabel,
+      IconData pillIcon,
       String cardTitle,
       String cardBody,
       List<({String title, String subtitle, String detail})> sections,
@@ -551,6 +722,8 @@ class LegalDocumentScreen extends StatelessWidget {
       LegalDocumentKind.terms => (
         'Terms and conditions',
         'Legal document view · Pending approved copy',
+        'Platform terms',
+        Icons.description_outlined,
         'Terms review',
         'The final approved terms must be supplied by the platform’s legal team.',
         const [
@@ -578,6 +751,8 @@ class LegalDocumentScreen extends StatelessWidget {
       LegalDocumentKind.privacy => (
         'Privacy policy',
         'Legal document view · Pending approved copy',
+        'Data protection',
+        Icons.policy_outlined,
         'Your information',
         'Final policy copy requires legal and compliance approval.',
         const [
@@ -605,6 +780,8 @@ class LegalDocumentScreen extends StatelessWidget {
       LegalDocumentKind.risk => (
         'Understand the risks',
         'Read before subscribing or creating an investment.',
+        'Important disclosure',
+        Icons.warning_amber_rounded,
         'Capital is at risk',
         'You may lose part or all of your invested capital. Returns are not guaranteed.',
         const [
@@ -637,46 +814,93 @@ class LegalDocumentScreen extends StatelessWidget {
       ),
     };
 
+    final isRisk = kind == LegalDocumentKind.risk;
+
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: ListView(
         padding: AppSpacing.screenPadding,
         children: [
-          Text(title, style: typography.pageTitle),
-          const SizedBox(height: AppSpacing.xs),
-          Text(subtitle, style: typography.bodyMuted),
+          _SettingsHeroCard(
+            title: title,
+            subtitle: subtitle,
+            pillIcon: pillIcon,
+            pillLabel: pillLabel,
+          ),
           const SizedBox(height: AppSpacing.lg),
           XfxCard(
-            child: Column(
+            elevated: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(cardTitle, style: typography.cardTitle),
-                const SizedBox(height: AppSpacing.xs),
-                Text(cardBody, style: typography.bodyMuted),
+                Container(
+                  width: AppSpacing.iconBadgeSize,
+                  height: AppSpacing.iconBadgeSize,
+                  decoration: BoxDecoration(
+                    color: isRisk
+                        ? colors.warningSurface
+                        : colors.accentTintSurface,
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    pillIcon,
+                    size: AppSpacing.iconSm,
+                    color: isRisk ? colors.warning : colors.primary,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(cardTitle, style: typography.cardTitle),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(cardBody, style: typography.bodyMuted),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          ...sections.map(
-            (s) => XfxNavRow(
-              title: s.title,
-              subtitle: s.subtitle,
-              showDivider: s != sections.last,
-              onTap: () => showXfxBottomSheet<void>(
-                context: context,
-                title: s.title,
-                subtitle: s.subtitle,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(s.detail, style: typography.body),
-                    const SizedBox(height: AppSpacing.lg),
-                    XfxButton(
-                      label: 'Close',
-                      onPressed: () => Navigator.of(context).maybePop(),
+          XfxCard(
+            elevated: true,
+            padding: EdgeInsets.zero,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppSpacing.radiusXl),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < sections.length; i++)
+                    _SettingsMenuRow(
+                      item: _SettingsMenuItemData(
+                        icon: Icons.article_outlined,
+                        title: sections[i].title,
+                        subtitle: sections[i].subtitle,
+                        onTap: () => showXfxBottomSheet<void>(
+                          context: context,
+                          title: sections[i].title,
+                          subtitle: sections[i].subtitle,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(sections[i].detail, style: typography.body),
+                              const SizedBox(height: AppSpacing.lg),
+                              XfxButton(
+                                label: 'Close',
+                                onPressed: () =>
+                                    Navigator.of(context).maybePop(),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      showDivider: i < sections.length - 1,
                     ),
-                  ],
-                ),
+                ],
               ),
             ),
           ),
@@ -685,20 +909,321 @@ class LegalDocumentScreen extends StatelessWidget {
             label: ctaLabel,
             onPressed: () => Navigator.of(context).maybePop(),
           ),
+          const SizedBox(height: AppSpacing.xxl),
         ],
       ),
     );
   }
 }
 
+class _SettingsHeroCard extends StatelessWidget {
+  const _SettingsHeroCard({
+    required this.title,
+    required this.subtitle,
+    required this.pillIcon,
+    required this.pillLabel,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData pillIcon;
+  final String pillLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final typography = context.typography;
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            colors.heroGradientStart,
+            colors.heroGradientEnd,
+          ],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.cardShadow,
+            blurRadius: AppSpacing.cardShadowBlur,
+            offset: const Offset(0, AppSpacing.cardShadowOffsetY),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -AppSpacing.xxxl,
+              top: -AppSpacing.xxxl,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSpacing.huge * 2.8,
+                  height: AppSpacing.huge * 2.8,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.heroSurface,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: -AppSpacing.huge,
+              bottom: -AppSpacing.huge,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSpacing.huge * 2.1,
+                  height: AppSpacing.huge * 2.1,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.heroSurface,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: typography.pageTitle.copyWith(
+                      color: colors.onPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    subtitle,
+                    style: typography.bodyMuted.copyWith(
+                      color: colors.heroTextMuted,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.heroSurface,
+                      borderRadius: BorderRadius.circular(
+                        AppSpacing.radiusPill,
+                      ),
+                      border: Border.all(
+                        color: colors.heroBorder,
+                        width: AppSpacing.borderHairline,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          pillIcon,
+                          size: AppSpacing.iconXs,
+                          color: colors.heroAccent,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Flexible(
+                          child: Text(
+                            pillLabel,
+                            style: typography.captionStrong.copyWith(
+                              color: colors.onPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsMenuItemData {
+  const _SettingsMenuItemData({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.destructive = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool destructive;
+}
+
+class _SettingsSectionGroup extends StatelessWidget {
+  const _SettingsSectionGroup({
+    required this.title,
+    required this.items,
+  });
+
+  final String title;
+  final List<_SettingsMenuItemData> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final typography = context.typography;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpacing.xs,
+            bottom: AppSpacing.sm,
+          ),
+          child: Text(
+            title,
+            style: typography.captionStrong.copyWith(
+              color: colors.textSecondary,
+            ),
+          ),
+        ),
+        XfxCard(
+          elevated: true,
+          padding: EdgeInsets.zero,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppSpacing.radiusXl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  _SettingsMenuRow(
+                    item: items[i],
+                    showDivider: i < items.length - 1,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SettingsMenuRow extends StatelessWidget {
+  const _SettingsMenuRow({
+    required this.item,
+    required this.showDivider,
+  });
+
+  final _SettingsMenuItemData item;
+  final bool showDivider;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final typography = context.typography;
+
+    final badgeBg = item.destructive
+        ? colors.errorSurface
+        : colors.accentTintSurface;
+    final badgeFg = item.destructive ? colors.error : colors.primary;
+    final titleStyle = item.destructive
+        ? typography.cardTitle.copyWith(color: colors.error)
+        : typography.cardTitle;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Material(
+          color: colors.transparent,
+          child: InkWell(
+            onTap: item.onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.md,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: AppSpacing.iconBadgeSize,
+                    height: AppSpacing.iconBadgeSize,
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      item.icon,
+                      size: AppSpacing.iconSm,
+                      color: badgeFg,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          item.title,
+                          style: titleStyle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          item.subtitle,
+                          style: typography.caption,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: AppSpacing.iconSm,
+                    color: colors.textMuted,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (showDivider)
+          Divider(
+            color: colors.border,
+            height: AppSpacing.borderHairline,
+            indent: AppSpacing.lg + AppSpacing.iconBadgeSize + AppSpacing.md,
+            endIndent: AppSpacing.lg,
+          ),
+      ],
+    );
+  }
+}
+
 class _PreferenceToggleRow extends StatelessWidget {
   const _PreferenceToggleRow({
+    required this.icon,
     required this.title,
     required this.value,
     required this.onChanged,
     this.showDivider = true,
   });
 
+  final IconData icon;
   final String title;
   final bool value;
   final ValueChanged<bool> onChanged;
@@ -713,16 +1238,31 @@ class _PreferenceToggleRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
           child: Row(
             children: [
+              Container(
+                width: AppSpacing.iconBadgeSize,
+                height: AppSpacing.iconBadgeSize,
+                decoration: BoxDecoration(
+                  color: colors.accentTintSurface,
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  icon,
+                  size: AppSpacing.iconSm,
+                  color: colors.primary,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title, style: typography.cardTitle),
                     const SizedBox(height: AppSpacing.xxs),
-                    Text(value ? 'On' : 'Off', style: typography.bodyMuted),
+                    Text(value ? 'On' : 'Off', style: typography.caption),
                   ],
                 ),
               ),
@@ -735,7 +1275,11 @@ class _PreferenceToggleRow extends StatelessWidget {
           ),
         ),
         if (showDivider)
-          Divider(color: colors.border, height: AppSpacing.borderHairline),
+          Divider(
+            color: colors.border,
+            height: AppSpacing.borderHairline,
+            indent: AppSpacing.iconBadgeSize + AppSpacing.md,
+          ),
       ],
     );
   }

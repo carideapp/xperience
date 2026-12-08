@@ -1,28 +1,19 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthContext';
 import { AdminLayout, PermissionGuard } from './components';
-import {
-  AdminUsersPage,
-  AuditLogsPage,
-  NotificationsStatusPage,
-  PlatformSettingsPage,
-} from './pages/administration';
 import { AccessDeniedPage, AdminLoginPage } from './pages/auth';
-import { CommissionsPage } from './pages/commissions';
-import {
-  DepositsPage,
-  TransactionsPage,
-  WithdrawalsPage,
-} from './pages/finance';
-import { InvestmentsPage } from './pages/investments';
-import {
-  InvestorDetailPage,
-  InvestorsListPage,
-  KycQueuePage,
-} from './pages/investors';
+import { WithdrawalsHubPage } from './pages/finance';
+import { InvestmentsTradingPage } from './pages/investments';
+import { InvestorDetailPage, UsersPage } from './pages/investors';
 import { DashboardOverviewPage } from './pages/overview';
-import { PackagesPage, SubscriptionsPage } from './pages/packages';
-import { PerformancePage } from './pages/performance';
+import { ReferralsPage } from './pages/referrals';
+import { SettingsHubPage } from './pages/settings';
+import { SupportPage } from './pages/support';
+
+function LegacyInvestorDetailRedirect() {
+  const { uid } = useParams<{ uid: string }>();
+  return <Navigate to={uid ? `/users/${uid}` : '/users'} replace />;
+}
 
 export function App() {
   return (
@@ -39,6 +30,7 @@ export function App() {
               </PermissionGuard>
             }
           >
+            {/* 7 Streamlined Primary Sections */}
             <Route
               path="/"
               element={
@@ -48,15 +40,15 @@ export function App() {
               }
             />
             <Route
-              path="/investors"
+              path="/users"
               element={
-                <PermissionGuard permission="view_investors">
-                  <InvestorsListPage />
+                <PermissionGuard anyOf={['view_investors', 'review_kyc']}>
+                  <UsersPage />
                 </PermissionGuard>
               }
             />
             <Route
-              path="/investors/:uid"
+              path="/users/:uid"
               element={
                 <PermissionGuard permission="view_investors">
                   <InvestorDetailPage />
@@ -64,108 +56,86 @@ export function App() {
               }
             />
             <Route
-              path="/kyc"
-              element={
-                <PermissionGuard permission="review_kyc">
-                  <KycQueuePage />
-                </PermissionGuard>
-              }
-            />
-            <Route
-              path="/packages"
-              element={
-                <PermissionGuard permission="manage_packages">
-                  <PackagesPage />
-                </PermissionGuard>
-              }
-            />
-            <Route
-              path="/subscriptions"
-              element={
-                <PermissionGuard permission="view_subscriptions">
-                  <SubscriptionsPage />
-                </PermissionGuard>
-              }
-            />
-            <Route
               path="/investments"
               element={
-                <PermissionGuard permission="view_investments">
-                  <InvestmentsPage />
-                </PermissionGuard>
-              }
-            />
-            <Route
-              path="/transactions"
-              element={
-                <PermissionGuard permission="view_finance">
-                  <TransactionsPage />
-                </PermissionGuard>
-              }
-            />
-            <Route
-              path="/deposits"
-              element={
-                <PermissionGuard permission="view_finance">
-                  <DepositsPage />
+                <PermissionGuard
+                  anyOf={['view_investments', 'submit_performance', 'view_subscriptions']}
+                >
+                  <InvestmentsTradingPage />
                 </PermissionGuard>
               }
             />
             <Route
               path="/withdrawals"
               element={
-                <PermissionGuard permission="manage_withdrawals">
-                  <WithdrawalsPage />
+                <PermissionGuard anyOf={['manage_withdrawals', 'view_finance']}>
+                  <WithdrawalsHubPage />
                 </PermissionGuard>
               }
             />
             <Route
-              path="/performance"
+              path="/support"
               element={
-                <PermissionGuard permission="submit_performance">
-                  <PerformancePage />
+                <PermissionGuard permission="view_support">
+                  <SupportPage />
                 </PermissionGuard>
               }
             />
             <Route
-              path="/commissions"
+              path="/referrals"
               element={
-                <PermissionGuard permission="view_commissions">
-                  <CommissionsPage />
-                </PermissionGuard>
-              }
-            />
-            <Route
-              path="/admin-users"
-              element={
-                <PermissionGuard permission="manage_admins">
-                  <AdminUsersPage />
-                </PermissionGuard>
-              }
-            />
-            <Route
-              path="/audit-logs"
-              element={
-                <PermissionGuard permission="view_audit_logs">
-                  <AuditLogsPage />
-                </PermissionGuard>
-              }
-            />
-            <Route
-              path="/notifications-status"
-              element={
-                <PermissionGuard permission="view_provider_status">
-                  <NotificationsStatusPage />
+                <PermissionGuard permission="view_referrals">
+                  <ReferralsPage />
                 </PermissionGuard>
               }
             />
             <Route
               path="/settings"
               element={
-                <PermissionGuard permission="manage_platform_settings">
-                  <PlatformSettingsPage />
+                <PermissionGuard
+                  anyOf={[
+                    'manage_platform_settings',
+                    'manage_packages',
+                    'view_referrals',
+                    'manage_referrals',
+                    'view_commissions',
+                    'manage_admins',
+                    'view_provider_status',
+                    'view_audit_logs',
+                  ]}
+                >
+                  <SettingsHubPage />
                 </PermissionGuard>
               }
+            />
+
+            {/* Legacy Route Redirects */}
+            <Route path="/investors" element={<Navigate to="/users" replace />} />
+            <Route path="/investors/:uid" element={<LegacyInvestorDetailRedirect />} />
+            <Route path="/kyc" element={<Navigate to="/users?tab=kyc" replace />} />
+            <Route path="/packages" element={<Navigate to="/settings?tab=packages" replace />} />
+            <Route
+              path="/subscriptions"
+              element={<Navigate to="/investments?tab=subscriptions" replace />}
+            />
+            <Route
+              path="/performance"
+              element={<Navigate to="/investments?tab=performance" replace />}
+            />
+            <Route path="/deposits" element={<Navigate to="/withdrawals?tab=deposits" replace />} />
+            <Route
+              path="/transactions"
+              element={<Navigate to="/withdrawals?tab=transactions" replace />}
+            />
+            <Route
+              path="/commissions"
+              element={<Navigate to="/settings?tab=commissions" replace />}
+            />
+            <Route path="/admin-users" element={<Navigate to="/settings?tab=admins" replace />} />
+            <Route path="/audit-logs" element={<Navigate to="/settings?tab=audit" replace />} />
+            <Route
+              path="/notifications-status"
+              element={<Navigate to="/settings?tab=providers" replace />}
             />
           </Route>
 

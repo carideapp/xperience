@@ -23,8 +23,10 @@ exports.adminAssignAdminRole = (0, https_1.onCall)(async (request) => {
     const { uid: actorUid, role: actorRole } = (0, rbac_1.requireAdminPermission)(request, 'manage_admins');
     const data = (request.data ?? {});
     const email = data.email?.trim().toLowerCase() ?? '';
+    const password = typeof data.password === 'string' ? data.password : '';
+    const displayName = typeof data.displayName === 'string' ? data.displayName.trim() : '';
     const reason = data.reason?.trim() ?? '';
-    if (!email) {
+    if (!email || !email.includes('@')) {
         throw new https_1.HttpsError('invalid-argument', 'Valid email is required.');
     }
     if (!(0, rbac_1.isValidAdminRole)(data.adminRole)) {
@@ -33,12 +35,38 @@ exports.adminAssignAdminRole = (0, https_1.onCall)(async (request) => {
     if (!reason) {
         throw new https_1.HttpsError('invalid-argument', 'Audit reason is required.');
     }
+    if (password && (password.length < 8 || password.length > 128)) {
+        throw new https_1.HttpsError('invalid-argument', 'Password must be between 8 and 128 characters.');
+    }
+    if (displayName.length > 100) {
+        throw new https_1.HttpsError('invalid-argument', 'Display name must be 100 characters or fewer.');
+    }
     let targetUser;
+    let created = false;
     try {
         targetUser = await firebase_1.auth.getUserByEmail(email);
+        if (password || displayName) {
+            targetUser = await firebase_1.auth.updateUser(targetUser.uid, {
+                ...(password ? { password } : {}),
+                ...(displayName ? { displayName } : {}),
+            });
+        }
     }
-    catch {
-        throw new https_1.HttpsError('not-found', `No Firebase Auth user found for ${email}.`);
+    catch (err) {
+        const code = err?.code ?? '';
+        if (code !== 'auth/user-not-found') {
+            throw err;
+        }
+        if (!password) {
+            throw new https_1.HttpsError('invalid-argument', `No existing account found for ${email}. Provide a password (at least 8 characters) to create this admin account.`);
+        }
+        targetUser = await firebase_1.auth.createUser({
+            email,
+            password,
+            ...(displayName ? { displayName } : {}),
+            emailVerified: true,
+        });
+        created = true;
     }
     const nextClaims = {
         ...(targetUser.customClaims ?? {}),
@@ -48,13 +76,18 @@ exports.adminAssignAdminRole = (0, https_1.onCall)(async (request) => {
     await (0, rbac_1.writeAdminAuditLog)({
         actorId: actorUid,
         actorRole,
-        action: 'admin_role_assigned',
+        action: created ? 'admin_user_created' : 'admin_role_assigned',
         targetCollection: 'users',
         targetId: targetUser.uid,
         reason,
-        metadata: { email, assignedRole: data.adminRole },
+        metadata: {
+            email,
+            assignedRole: data.adminRole,
+            createdNewAccount: created,
+            passwordSet: Boolean(password),
+        },
     });
-    return { uid: targetUser.uid };
+    return { uid: targetUser.uid, created };
 });
 exports.adminRevokeAdminRole = (0, https_1.onCall)(async (request) => {
     const { uid: actorUid, role: actorRole } = (0, rbac_1.requireAdminPermission)(request, 'manage_admins');
@@ -81,6 +114,7 @@ exports.adminRevokeAdminRole = (0, https_1.onCall)(async (request) => {
     const nextClaims = { ...(targetUser.customClaims ?? {}) };
     delete nextClaims.adminRole;
     await firebase_1.auth.setCustomUserClaims(targetUid, nextClaims);
+    await firebase_1.auth.revokeRefreshTokens(targetUid);
     await (0, rbac_1.writeAdminAuditLog)({
         actorId: actorUid,
         actorRole,

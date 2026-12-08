@@ -36,18 +36,24 @@ class WalletViewModel extends ChangeNotifier {
 
   StreamSubscription<WalletSummary?>? _summarySub;
   StreamSubscription<List<WalletTransaction>>? _transactionsSub;
+  StreamSubscription<VirtualAccount?>? _virtualAccountSub;
+  StreamSubscription<PlatformConfig?>? _platformConfigSub;
 
   // Wallet overview state
   AppCurrency _selectedCurrency = AppCurrency.ngn;
   WalletSummary? _summary;
   List<WalletTransaction> _transactions = const [];
   PlatformConfig? _platformConfig;
+  VirtualAccount? _virtualAccount;
 
   bool _isLoadingSummary = true;
   bool _isLoadingTransactions = true;
   bool _isLoadingConfig = true;
+  bool _isLoadingVirtualAccount = true;
+  bool _isGeneratingVirtualAccount = false;
   AppException? _summaryError;
   AppException? _transactionsError;
+  AppException? _virtualAccountError;
 
   // Transaction history filter state
   WalletHistoryTab _historyTab = WalletHistoryTab.all;
@@ -65,6 +71,7 @@ class WalletViewModel extends ChangeNotifier {
   bool _isVerifyingDeposit = false;
   String? _activeDepositReference;
   String? _activePaymentUrl;
+  BankTransferInstructions? _activeBankTransfer;
   WalletTransaction? _verifiedDepositTransaction;
   AppException? _depositError;
 
@@ -86,6 +93,14 @@ class WalletViewModel extends ChangeNotifier {
 
   bool get canInitiateDeposit =>
       isPaymentProviderConfigured && !_isInitiatingDeposit;
+
+  bool get canUseNgnVirtualAccount =>
+      isPaymentProviderConfigured && isCurrencyEnabled(AppCurrency.ngn);
+
+  VirtualAccount? get virtualAccount => _virtualAccount;
+  bool get isLoadingVirtualAccount => _isLoadingVirtualAccount;
+  bool get isGeneratingVirtualAccount => _isGeneratingVirtualAccount;
+  AppException? get virtualAccountError => _virtualAccountError;
 
   List<String> get enabledPaymentMethods =>
       _platformConfig?.enabledPaymentMethods ?? const [];
@@ -136,6 +151,8 @@ class WalletViewModel extends ChangeNotifier {
       if (_historyTab == WalletHistoryTab.withdrawals &&
           tx.type != TransactionType.profitWithdrawal &&
           tx.type != TransactionType.capitalWithdrawal &&
+          tx.type != TransactionType.directReferralWithdrawal &&
+          tx.type != TransactionType.profitShareWithdrawal &&
           tx.type != TransactionType.withdrawalReversal) {
         return false;
       }
@@ -183,6 +200,7 @@ class WalletViewModel extends ChangeNotifier {
   bool get isVerifyingDeposit => _isVerifyingDeposit;
   String? get activeDepositReference => _activeDepositReference;
   String? get activePaymentUrl => _activePaymentUrl;
+  BankTransferInstructions? get activeBankTransfer => _activeBankTransfer;
   WalletTransaction? get verifiedDepositTransaction =>
       _verifiedDepositTransaction;
   AppException? get depositError => _depositError;
@@ -207,11 +225,15 @@ class WalletViewModel extends ChangeNotifier {
   void _subscribeStreams() {
     _summarySub?.cancel();
     _transactionsSub?.cancel();
+    _virtualAccountSub?.cancel();
+    _platformConfigSub?.cancel();
 
     _isLoadingSummary = true;
     _isLoadingTransactions = true;
+    _isLoadingVirtualAccount = true;
     _summaryError = null;
     _transactionsError = null;
+    _virtualAccountError = null;
     notifyListeners();
 
     _summarySub = _walletRepository.watchWalletSummary().listen(
@@ -238,6 +260,37 @@ class WalletViewModel extends ChangeNotifier {
       onError: (Object error) {
         _isLoadingTransactions = false;
         _transactionsError = AppException.from(error);
+        notifyListeners();
+      },
+    );
+
+    _virtualAccountSub = _walletRepository.watchVirtualAccount().listen(
+      (data) {
+        _virtualAccount = data;
+        _isLoadingVirtualAccount = false;
+        _virtualAccountError = null;
+        notifyListeners();
+      },
+      onError: (Object error) {
+        _isLoadingVirtualAccount = false;
+        _virtualAccountError = AppException.from(error);
+        notifyListeners();
+      },
+    );
+
+    _platformConfigSub = _packageRepository.watchPlatformConfig().listen(
+      (config) {
+        _platformConfig = config;
+        _isLoadingConfig = false;
+        final methods = enabledPaymentMethods;
+        if (_selectedPaymentMethod == null && methods.isNotEmpty) {
+          _selectedPaymentMethod = methods.first;
+        }
+        notifyListeners();
+      },
+      onError: (_) {
+        // Fail closed if platform config stream errors.
+        _isLoadingConfig = false;
         notifyListeners();
       },
     );
@@ -308,6 +361,7 @@ class WalletViewModel extends ChangeNotifier {
     _isVerifyingDeposit = false;
     _activeDepositReference = null;
     _activePaymentUrl = null;
+    _activeBankTransfer = null;
     _verifiedDepositTransaction = null;
     _depositError = null;
     final methods = enabledPaymentMethods;
@@ -332,16 +386,17 @@ class WalletViewModel extends ChangeNotifier {
 
   /// Initiates a deposit via the backend repository.
   /// Prevents duplicate submissions while a request is in flight.
-  Future<bool> initiateDeposit() async {
-    if (!canInitiateDeposit) return false;
+  Future<DepositInitiationResult?> initiateDeposit() async {
+    if (!canInitiateDeposit) return null;
     final amount = _depositAmount;
     final method = _selectedPaymentMethod;
     if (amount == null || amount <= 0 || method == null || method.isEmpty) {
-      return false;
+      return null;
     }
 
     _isInitiatingDeposit = true;
     _depositError = null;
+    _activeBankTransfer = null;
     _depositStepState = DepositStepState.processing;
     notifyListeners();
 
@@ -352,24 +407,31 @@ class WalletViewModel extends ChangeNotifier {
         paymentMethod: method,
       );
       _activeDepositReference = result.reference;
-      _activePaymentUrl = result.paymentUrl;
+      _activePaymentUrl =
+          result.paymentUrl.isNotEmpty ? result.paymentUrl : null;
+      _activeBankTransfer = result.bankTransfer;
       _depositStepState = DepositStepState.pendingConfirmation;
       _isInitiatingDeposit = false;
       notifyListeners();
 
-      final uri = Uri.tryParse(result.paymentUrl);
-      if (uri != null && (uri.isScheme('https') || uri.isScheme('http'))) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (result.bankTransfer == null) {
+        final uri = Uri.tryParse(result.paymentUrl);
+        if (uri != null && (uri.isScheme('https') || uri.isScheme('http'))) {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        }
       }
-      return true;
+      return result;
     } catch (error) {
       _depositError = AppException.from(error);
       _depositStepState = DepositStepState.failed;
       _isInitiatingDeposit = false;
       notifyListeners();
-      return false;
+      return null;
     }
   }
+
+  Future<void> verifyDeposit(String reference) =>
+      verifyDepositByReference(reference);
 
   Future<void> verifyActiveDeposit() async {
     final ref = _activeDepositReference;
@@ -403,6 +465,35 @@ class WalletViewModel extends ChangeNotifier {
     }
   }
 
+  Future<VirtualAccount?> generateVirtualAccount({required String bvn}) async {
+    if (_isGeneratingVirtualAccount) return null;
+    _isGeneratingVirtualAccount = true;
+    _virtualAccountError = null;
+    notifyListeners();
+
+    try {
+      final account = await _walletRepository.generateVirtualAccount(
+        bvn: bvn.trim(),
+      );
+      _virtualAccount = account;
+      _isLoadingVirtualAccount = false;
+      _isGeneratingVirtualAccount = false;
+      notifyListeners();
+      return account;
+    } catch (error) {
+      _virtualAccountError = AppException.from(error);
+      _isGeneratingVirtualAccount = false;
+      notifyListeners();
+      return null;
+    }
+  }
+
+  void clearVirtualAccountError() {
+    if (_virtualAccountError == null) return;
+    _virtualAccountError = null;
+    notifyListeners();
+  }
+
   Future<WalletTransaction?> getTransactionById(String id) async {
     for (final tx in _transactions) {
       if (tx.id == id) return tx;
@@ -414,6 +505,8 @@ class WalletViewModel extends ChangeNotifier {
   void dispose() {
     _summarySub?.cancel();
     _transactionsSub?.cancel();
+    _virtualAccountSub?.cancel();
+    _platformConfigSub?.cancel();
     super.dispose();
   }
 }

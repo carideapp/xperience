@@ -5,6 +5,7 @@ import '../../../core/theme/theme.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
 import 'security_account_viewmodel.dart';
+import 'security_centre_screen.dart';
 
 /// Change password screen with live password strength checklist.
 class ChangePasswordScreen extends StatefulWidget {
@@ -69,8 +70,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     final vm = context.watch<SecurityAccountViewModel>();
     final typography = context.typography;
     final colors = context.colors;
+    final isStrong = _hasMinLength && _hasMixedAndSymbols;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
@@ -79,60 +82,91 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Change your password', style: typography.pageTitle),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Use a unique password for this account.',
-                style: typography.bodyMuted,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              XfxTextField(
-                label: 'Current password',
-                controller: _currentCtrl,
-                obscureText: true,
-                validator: (v) =>
-                    AppValidators.requiredField(v, label: 'Current password'),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              XfxTextField(
-                label: 'New password',
-                controller: _newCtrl,
-                obscureText: true,
-                onChanged: (_) => setState(() {}),
-                validator: AppValidators.password,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              XfxTextField(
-                label: 'Confirm new password',
-                controller: _confirmCtrl,
-                obscureText: true,
-                validator: (v) =>
-                    AppValidators.confirmPassword(v, _newCtrl.text),
+              SecurityHeroCard(
+                icon: Icons.lock_outline_rounded,
+                title: 'Change your password',
+                subtitle: 'Use a unique password for this account.',
+                statusLabel: isStrong ? 'Strong password' : 'Password security',
+                statusTone:
+                    isStrong ? XfxBadgeTone.success : XfxBadgeTone.neutral,
               ),
               const SizedBox(height: AppSpacing.lg),
               XfxCard(
+                elevated: true,
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      _hasMinLength && _hasMixedAndSymbols
-                          ? 'Strong password'
-                          : 'Password requirements',
-                      style: typography.cardTitle,
+                    XfxTextField(
+                      label: 'Current password',
+                      controller: _currentCtrl,
+                      obscureText: true,
+                      validator: (v) => AppValidators.requiredField(
+                        v,
+                        label: 'Current password',
+                      ),
                     ),
-                    const SizedBox(height: AppSpacing.xs),
-                    _StrengthRow(
-                      met: _hasMinLength,
-                      label: '12+ characters recommended (minimum 8)',
-                      colors: colors,
-                      typography: typography,
+                    const SizedBox(height: AppSpacing.md),
+                    XfxTextField(
+                      label: 'New password',
+                      controller: _newCtrl,
+                      obscureText: true,
+                      onChanged: (_) => setState(() {}),
+                      validator: AppValidators.password,
                     ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    _StrengthRow(
-                      met: _hasMixedAndSymbols,
-                      label: 'Mixed case, numbers and symbols',
-                      colors: colors,
-                      typography: typography,
+                    const SizedBox(height: AppSpacing.md),
+                    XfxTextField(
+                      label: 'Confirm new password',
+                      controller: _confirmCtrl,
+                      obscureText: true,
+                      validator: (v) =>
+                          AppValidators.confirmPassword(v, _newCtrl.text),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              XfxCard(
+                elevated: true,
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SecurityIconBadge(
+                      icon: isStrong
+                          ? Icons.verified_outlined
+                          : Icons.shield_outlined,
+                      tone: isStrong
+                          ? SecurityBadgeTone.success
+                          : SecurityBadgeTone.primary,
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isStrong
+                                ? 'Strong password'
+                                : 'Password requirements',
+                            style: typography.cardTitle,
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          _StrengthRow(
+                            met: _hasMinLength,
+                            label: '12+ characters recommended (minimum 8)',
+                            colors: colors,
+                            typography: typography,
+                          ),
+                          const SizedBox(height: AppSpacing.xxs),
+                          _StrengthRow(
+                            met: _hasMixedAndSymbols,
+                            label: 'Mixed case, numbers and symbols',
+                            colors: colors,
+                            typography: typography,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -155,6 +189,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 isLoading: vm.isSubmitting,
                 onPressed: _submit,
               ),
+              const SizedBox(height: AppSpacing.lg),
             ],
           ),
         ),
@@ -222,8 +257,10 @@ class _PasswordVerificationScreenState
   @override
   Widget build(BuildContext context) {
     final typography = context.typography;
+    final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
@@ -232,18 +269,23 @@ class _PasswordVerificationScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Verify password change', style: typography.pageTitle),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Confirm this sensitive account update.',
-                style: typography.bodyMuted,
+              const SecurityHeroCard(
+                icon: Icons.verified_user_outlined,
+                title: 'Verify password change',
+                subtitle: 'Confirm this sensitive account update.',
+                statusLabel: 'Verification',
+                statusTone: XfxBadgeTone.warning,
               ),
               const SizedBox(height: AppSpacing.lg),
-              XfxPinInput(
-                controller: _codeCtrl,
-                length: 6,
-                label: 'Authenticator code',
-                validator: (v) => AppValidators.otp(v, length: 6),
+              XfxCard(
+                elevated: true,
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: XfxPinInput(
+                  controller: _codeCtrl,
+                  length: 6,
+                  label: 'Authenticator code',
+                  validator: (v) => AppValidators.otp(v, length: 6),
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
@@ -259,6 +301,7 @@ class _PasswordVerificationScreenState
                   }
                 },
               ),
+              const SizedBox(height: AppSpacing.lg),
             ],
           ),
         ),
@@ -273,51 +316,37 @@ class PasswordChangedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
     final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true, showBack: false),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Password updated', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Your new password is ready to use.',
-              style: typography.bodyMuted,
+            const SecurityHeroCard(
+              icon: Icons.check_circle_outline_rounded,
+              title: 'Password updated',
+              subtitle: 'Your new password is ready to use.',
+              statusLabel: 'Secured',
+              statusTone: XfxBadgeTone.success,
             ),
             const SizedBox(height: AppSpacing.lg),
-            XfxCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.check_rounded,
-                        size: AppSpacing.iconSm,
-                        color: colors.success,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Text('Account secured', style: typography.cardTitle),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Other sessions have been signed out. Your current session remains active.',
-                    style: typography.bodyMuted,
-                  ),
-                ],
-              ),
+            const SecurityInfoCard(
+              icon: Icons.shield_outlined,
+              tone: SecurityBadgeTone.success,
+              title: 'Account secured',
+              body:
+                  'Other sessions have been signed out. Your current session remains active.',
             ),
             const SizedBox(height: AppSpacing.xl),
             XfxButton(
               label: 'Back to Security Centre',
               onPressed: () => Navigator.of(context).pop(),
             ),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       ),

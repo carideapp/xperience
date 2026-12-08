@@ -16,6 +16,10 @@ class UserProfile extends Equatable {
     required this.createdAt,
     this.preferredLanguage = 'en',
     this.notificationPreferences = const NotificationPreferences(),
+    this.referralCode,
+    this.referredBy,
+    this.referredByCode,
+    this.referredAt,
   });
 
   final String uid;
@@ -32,6 +36,10 @@ class UserProfile extends Equatable {
   final DateTime createdAt;
   final String preferredLanguage;
   final NotificationPreferences notificationPreferences;
+  final String? referralCode;
+  final String? referredBy;
+  final String? referredByCode;
+  final DateTime? referredAt;
 
   String get fullName => '$firstName $lastName'.trim();
 
@@ -57,6 +65,10 @@ class UserProfile extends Equatable {
         createdAt,
         preferredLanguage,
         notificationPreferences,
+        referralCode,
+        referredBy,
+        referredByCode,
+        referredAt,
       ];
 }
 

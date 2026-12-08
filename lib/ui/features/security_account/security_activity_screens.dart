@@ -16,23 +16,33 @@ class SecurityActivityScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<SecurityAccountViewModel>();
-    final typography = context.typography;
+    final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
-      body: _buildBody(context, vm, typography),
+      body: _buildBody(context, vm, colors),
     );
   }
 
   Widget _buildBody(
     BuildContext context,
     SecurityAccountViewModel vm,
-    AppTypographyExtension typography,
+    AppSemanticColors colors,
   ) {
     if (vm.isLoadingEvents && vm.events.isEmpty) {
-      return const XfxStateView(
-        kind: XfxStateKind.loading,
-        message: 'Loading security activity...',
+      return const Padding(
+        padding: AppSpacing.screenPadding,
+        child: Center(
+          child: XfxCard(
+            elevated: true,
+            padding: EdgeInsets.all(AppSpacing.xl),
+            child: XfxStateView(
+              kind: XfxStateKind.loading,
+              message: 'Loading security activity...',
+            ),
+          ),
+        ),
       );
     }
 
@@ -44,45 +54,64 @@ class SecurityActivityScreen extends StatelessWidget {
     }
 
     if (vm.events.isEmpty) {
-      return const XfxStateView(
-        kind: XfxStateKind.empty,
-        title: 'No security activity yet',
-        message: 'Sign-ins and account protection changes will appear here.',
+      return const Padding(
+        padding: AppSpacing.screenPadding,
+        child: Center(
+          child: XfxCard(
+            elevated: true,
+            padding: EdgeInsets.all(AppSpacing.xl),
+            child: XfxStateView(
+              kind: XfxStateKind.empty,
+              title: 'No security activity yet',
+              message: 'Sign-ins and account protection changes will appear here.',
+            ),
+          ),
+        ),
       );
     }
 
     final events = vm.events;
 
-    return SingleChildScrollView(
-      padding: AppSpacing.screenPadding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return RefreshIndicator(
+      color: colors.primary,
+      onRefresh: () async => vm.retryAll(),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: AppSpacing.screenPadding,
         children: [
-          Text('Security activity', style: typography.pageTitle),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Recent account access and protection changes.',
-            style: typography.bodyMuted,
+          SecurityHeroCard(
+            icon: Icons.history_rounded,
+            title: 'Security activity',
+            subtitle: 'Recent account access and protection changes.',
+            statusLabel:
+                '${events.length} ${events.length == 1 ? 'event' : 'events'}',
+            statusTone: XfxBadgeTone.success,
           ),
           const SizedBox(height: AppSpacing.lg),
-          for (var i = 0; i < events.length; i++)
-            XfxNavRow(
-              title: events[i].eventType,
-              subtitle: [
-                AppFormatters.formatDateTime(events[i].createdAt),
-                if (events[i].deviceName != null) events[i].deviceName!,
-                if (events[i].location != null) events[i].location!,
-              ].join(' · '),
-              showDivider: i < events.length - 1,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ChangeNotifierProvider.value(
-                    value: vm,
-                    child: SecurityEventDetailsScreen(event: events[i]),
+          SecuritySectionGroup(
+            title: 'Recent events',
+            items: [
+              for (final event in events)
+                SecurityMenuItem(
+                  icon: _iconForEvent(event.eventType),
+                  tone: _toneForEvent(event.eventType),
+                  title: event.eventType,
+                  subtitle: [
+                    AppFormatters.formatDateTime(event.createdAt),
+                    if (event.deviceName != null) event.deviceName!,
+                    if (event.location != null) event.location!,
+                  ].join(' · '),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ChangeNotifierProvider.value(
+                        value: vm,
+                        child: SecurityEventDetailsScreen(event: event),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.xl),
           XfxButton(
             label: 'Review latest event',
@@ -95,9 +124,37 @@ class SecurityActivityScreen extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: AppSpacing.lg),
         ],
       ),
     );
+  }
+
+  IconData _iconForEvent(String eventType) {
+    final lower = eventType.toLowerCase();
+    if (lower.contains('password')) return Icons.lock_outline_rounded;
+    if (lower.contains('pin')) return Icons.pin_outlined;
+    if (lower.contains('mfa') || lower.contains('authenticator')) {
+      return Icons.verified_user_outlined;
+    }
+    if (lower.contains('sign') || lower.contains('login')) {
+      return Icons.login_rounded;
+    }
+    if (lower.contains('device') || lower.contains('session')) {
+      return Icons.devices_outlined;
+    }
+    return Icons.shield_outlined;
+  }
+
+  SecurityBadgeTone _toneForEvent(String eventType) {
+    final lower = eventType.toLowerCase();
+    if (lower.contains('fail') ||
+        lower.contains('block') ||
+        lower.contains('revok') ||
+        lower.contains('disable')) {
+      return SecurityBadgeTone.warning;
+    }
+    return SecurityBadgeTone.primary;
   }
 }
 
@@ -114,47 +171,51 @@ class SecurityEventDetailsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final vm = context.read<SecurityAccountViewModel>();
     final typography = context.typography;
+    final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(event.eventType, style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              AppFormatters.formatDateTime(event.createdAt),
-              style: typography.bodyMuted,
+            SecurityHeroCard(
+              icon: Icons.shield_outlined,
+              title: event.eventType,
+              subtitle: AppFormatters.formatDateTime(event.createdAt),
+              statusLabel: 'Security log',
+              statusTone: XfxBadgeTone.neutral,
             ),
             const SizedBox(height: AppSpacing.lg),
-            XfxCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Device', style: typography.cardTitle),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(
-                    event.deviceName ?? 'Device details unavailable',
-                    style: typography.bodyMuted,
-                  ),
-                ],
-              ),
+            SecurityInfoCard(
+              icon: Icons.devices_outlined,
+              tone: SecurityBadgeTone.primary,
+              title: 'Device',
+              body: event.deviceName ?? 'Device details unavailable',
             ),
             const SizedBox(height: AppSpacing.lg),
-            XfxNavRow(
-              title: 'Details',
-              subtitle: event.description,
+            SecuritySectionGroup(
+              title: 'Event details',
+              items: [
+                SecurityMenuItem(
+                  icon: Icons.description_outlined,
+                  title: 'Details',
+                  subtitle: event.description,
+                  showChevron: false,
+                ),
+                SecurityMenuItem(
+                  icon: Icons.location_on_outlined,
+                  title: 'Location',
+                  subtitle: event.location != null
+                      ? '${event.location!} · Approximate'
+                      : 'Unavailable',
+                  showChevron: false,
+                ),
+              ],
             ),
-            XfxNavRow(
-              title: 'Location',
-              subtitle: event.location != null
-                  ? '${event.location!} · Approximate'
-                  : 'Unavailable',
-              showDivider: false,
-            ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
             Text(
               'If you don\'t recognise this event, secure your account immediately.',
               style: typography.bodyMuted,
@@ -162,6 +223,7 @@ class SecurityEventDetailsScreen extends StatelessWidget {
             const SizedBox(height: AppSpacing.xl),
             XfxButton(
               label: 'This wasn\'t me',
+              icon: Icons.gpp_maybe_outlined,
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => ChangeNotifierProvider.value(
@@ -177,6 +239,7 @@ class SecurityEventDetailsScreen extends StatelessWidget {
               variant: XfxButtonVariant.secondary,
               onPressed: () => Navigator.of(context).pop(),
             ),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       ),

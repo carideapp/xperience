@@ -17,10 +17,12 @@ class ActiveSessionsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final vm = context.watch<SecurityAccountViewModel>();
     final typography = context.typography;
+    final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
-      body: _buildBody(context, vm, typography),
+      body: _buildBody(context, vm, typography, colors),
     );
   }
 
@@ -28,11 +30,21 @@ class ActiveSessionsScreen extends StatelessWidget {
     BuildContext context,
     SecurityAccountViewModel vm,
     AppTypographyExtension typography,
+    AppSemanticColors colors,
   ) {
     if (vm.isLoadingSessions && vm.sessions.isEmpty) {
-      return const XfxStateView(
-        kind: XfxStateKind.loading,
-        message: 'Loading active sessions...',
+      return const Padding(
+        padding: AppSpacing.screenPadding,
+        child: Center(
+          child: XfxCard(
+            elevated: true,
+            padding: EdgeInsets.all(AppSpacing.xl),
+            child: XfxStateView(
+              kind: XfxStateKind.loading,
+              message: 'Loading active sessions...',
+            ),
+          ),
+        ),
       );
     }
 
@@ -44,50 +56,54 @@ class ActiveSessionsScreen extends StatelessWidget {
     }
 
     if (vm.sessions.isEmpty) {
-      return const XfxStateView(
-        kind: XfxStateKind.empty,
-        title: 'No active sessions found',
-        message: 'Active sign-in sessions will appear here.',
+      return const Padding(
+        padding: AppSpacing.screenPadding,
+        child: Center(
+          child: XfxCard(
+            elevated: true,
+            padding: EdgeInsets.all(AppSpacing.xl),
+            child: XfxStateView(
+              kind: XfxStateKind.empty,
+              title: 'No active sessions found',
+              message: 'Active sign-in sessions will appear here.',
+            ),
+          ),
+        ),
       );
     }
 
     final current = vm.currentSession;
     final others = vm.otherSessions;
 
-    return SingleChildScrollView(
-      padding: AppSpacing.screenPadding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return RefreshIndicator(
+      color: colors.primary,
+      onRefresh: () async => vm.retryAll(),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: AppSpacing.screenPadding,
         children: [
-          Text('Active sessions', style: typography.pageTitle),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Review where you are signed in.',
-            style: typography.bodyMuted,
+          SecurityHeroCard(
+            icon: Icons.devices_outlined,
+            title: 'Active sessions',
+            subtitle: 'Review where you are signed in.',
+            statusLabel:
+                '${vm.sessions.length} ${vm.sessions.length == 1 ? 'session' : 'sessions'}',
+            statusTone: XfxBadgeTone.success,
           ),
           const SizedBox(height: AppSpacing.lg),
           if (current != null) ...[
-            XfxCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${current.deviceName} · ${current.platform}',
-                    style: typography.cardTitle,
-                  ),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(
-                    [
-                      'This session',
-                      if (current.location != null) current.location!,
-                    ].join(' · '),
-                    style: typography.bodyMuted,
-                  ),
-                  Text(
-                    'Last active ${AppFormatters.formatDateTime(current.lastActiveAt)}',
-                    style: typography.bodyMuted,
-                  ),
-                ],
+            SecurityInfoCard(
+              icon: Icons.smartphone_rounded,
+              tone: SecurityBadgeTone.success,
+              title: '${current.deviceName} · ${current.platform}',
+              body: [
+                'This session',
+                if (current.location != null) current.location!,
+                'Last active ${AppFormatters.formatDateTime(current.lastActiveAt)}',
+              ].join(' · '),
+              trailing: const XfxStatusBadge(
+                label: 'Current',
+                tone: XfxBadgeTone.success,
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -97,26 +113,30 @@ class ActiveSessionsScreen extends StatelessWidget {
               message: 'No other devices are currently signed in.',
               variant: XfxBannerVariant.neutral,
             )
-          else ...[
-            for (var i = 0; i < others.length; i++)
-              XfxNavRow(
-                title: '${others[i].deviceName} · ${others[i].platform}',
-                subtitle: [
-                  if (others[i].location != null) others[i].location!,
-                  'Last active ${AppFormatters.formatDateTime(others[i].lastActiveAt)}',
-                ].join(' · '),
-                showDivider: i < others.length - 1,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ChangeNotifierProvider.value(
-                      value: vm,
-                      child: SessionDetailsScreen(session: others[i]),
+          else
+            SecuritySectionGroup(
+              title: 'Other active sessions',
+              items: [
+                for (final session in others)
+                  SecurityMenuItem(
+                    icon: Icons.devices_other_rounded,
+                    title: '${session.deviceName} · ${session.platform}',
+                    subtitle: [
+                      if (session.location != null) session.location!,
+                      'Last active ${AppFormatters.formatDateTime(session.lastActiveAt)}',
+                    ].join(' · '),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ChangeNotifierProvider.value(
+                          value: vm,
+                          child: SessionDetailsScreen(session: session),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-          ],
-          const SizedBox(height: AppSpacing.lg),
+              ],
+            ),
+          const SizedBox(height: AppSpacing.md),
           Text(
             'Location is approximate. Sign out any session you don\'t recognise.',
             style: typography.bodyMuted,
@@ -124,6 +144,7 @@ class ActiveSessionsScreen extends StatelessWidget {
           const SizedBox(height: AppSpacing.xl),
           XfxButton(
             label: 'Sign out other sessions',
+            icon: Icons.logout_rounded,
             onPressed: others.isNotEmpty
                 ? () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -135,6 +156,7 @@ class ActiveSessionsScreen extends StatelessWidget {
                     )
                 : null,
           ),
+          const SizedBox(height: AppSpacing.lg),
         ],
       ),
     );
@@ -154,39 +176,57 @@ class SessionDetailsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final vm = context.watch<SecurityAccountViewModel>();
     final typography = context.typography;
+    final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(session.deviceName, style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Review the access details for this session.',
-              style: typography.bodyMuted,
+            SecurityHeroCard(
+              icon: Icons.devices_other_rounded,
+              title: session.deviceName,
+              subtitle: 'Review the access details for this session.',
+              statusLabel:
+                  session.isCurrent ? 'Current session' : session.platform,
+              statusTone: session.isCurrent
+                  ? XfxBadgeTone.success
+                  : XfxBadgeTone.neutral,
             ),
             const SizedBox(height: AppSpacing.lg),
-            XfxNavRow(
-              title: 'Device',
-              subtitle: '${session.deviceName} · ${session.platform}',
+            SecuritySectionGroup(
+              title: 'Session details',
+              items: [
+                SecurityMenuItem(
+                  icon: Icons.smartphone_rounded,
+                  title: 'Device',
+                  subtitle: '${session.deviceName} · ${session.platform}',
+                  showChevron: false,
+                ),
+                SecurityMenuItem(
+                  icon: Icons.location_on_outlined,
+                  title: 'Approximate location',
+                  subtitle: session.location ?? 'Unavailable',
+                  showChevron: false,
+                ),
+                SecurityMenuItem(
+                  icon: Icons.schedule_rounded,
+                  title: 'Last active',
+                  subtitle: AppFormatters.formatDateTime(session.lastActiveAt),
+                  showChevron: false,
+                ),
+                SecurityMenuItem(
+                  icon: Icons.public_rounded,
+                  title: 'IP address',
+                  subtitle: session.ipAddressMasked ?? 'Unavailable',
+                  showChevron: false,
+                ),
+              ],
             ),
-            XfxNavRow(
-              title: 'Approximate location',
-              subtitle: session.location ?? 'Unavailable',
-            ),
-            XfxNavRow(
-              title: 'Last active',
-              subtitle: AppFormatters.formatDateTime(session.lastActiveAt),
-            ),
-            XfxNavRow(
-              title: 'IP address',
-              subtitle: session.ipAddressMasked ?? 'Unavailable',
-              showDivider: false,
-            ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
             Text(
               'If this wasn\'t you, sign out this session and update your password.',
               style: typography.bodyMuted,
@@ -202,6 +242,7 @@ class SessionDetailsScreen extends StatelessWidget {
             if (!session.isCurrent)
               XfxButton(
                 label: 'Sign out session',
+                icon: Icons.logout_rounded,
                 isLoading: vm.isSubmitting,
                 onPressed: () async {
                   final ok = await vm.revokeSession(session.id);
@@ -210,6 +251,7 @@ class SessionDetailsScreen extends StatelessWidget {
                   }
                 },
               ),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       ),
@@ -239,11 +281,12 @@ class _SignOutVerificationScreenState extends State<SignOutVerificationScreen> {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<SecurityAccountViewModel>();
-    final typography = context.typography;
+    final colors = context.colors;
     final otherCount = vm.otherSessions.length;
     final requiresMfa = vm.overview?.mfaEnabled == true;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
@@ -252,38 +295,33 @@ class _SignOutVerificationScreenState extends State<SignOutVerificationScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Verify session sign-out', style: typography.pageTitle),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Your current session will remain active.',
-                style: typography.bodyMuted,
+              const SecurityHeroCard(
+                icon: Icons.logout_rounded,
+                title: 'Verify session sign-out',
+                subtitle: 'Your current session will remain active.',
+                statusLabel: 'Verification',
+                statusTone: XfxBadgeTone.warning,
               ),
               const SizedBox(height: AppSpacing.lg),
-              XfxCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Sign out other devices',
-                      style: typography.cardTitle,
-                    ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      otherCount > 0
-                          ? '$otherCount other ${otherCount == 1 ? 'session' : 'sessions'} will end immediately.'
-                          : 'All other active sessions will end immediately.',
-                      style: typography.bodyMuted,
-                    ),
-                  ],
-                ),
+              SecurityInfoCard(
+                icon: Icons.devices_other_rounded,
+                tone: SecurityBadgeTone.warning,
+                title: 'Sign out other devices',
+                body: otherCount > 0
+                    ? '$otherCount other ${otherCount == 1 ? 'session' : 'sessions'} will end immediately.'
+                    : 'All other active sessions will end immediately.',
               ),
               if (requiresMfa) ...[
                 const SizedBox(height: AppSpacing.lg),
-                XfxPinInput(
-                  controller: _codeCtrl,
-                  length: 6,
-                  label: 'Authenticator code',
-                  validator: (v) => AppValidators.otp(v, length: 6),
+                XfxCard(
+                  elevated: true,
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: XfxPinInput(
+                    controller: _codeCtrl,
+                    length: 6,
+                    label: 'Authenticator code',
+                    validator: (v) => AppValidators.otp(v, length: 6),
+                  ),
                 ),
               ],
               if (vm.actionError != null) ...[
@@ -318,6 +356,7 @@ class _SignOutVerificationScreenState extends State<SignOutVerificationScreen> {
                 variant: XfxButtonVariant.secondary,
                 onPressed: () => Navigator.of(context).pop(),
               ),
+              const SizedBox(height: AppSpacing.lg),
             ],
           ),
         ),
@@ -332,51 +371,37 @@ class SessionsEndedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
     final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true, showBack: false),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Other sessions signed out', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Only your current session remains active.',
-              style: typography.bodyMuted,
+            const SecurityHeroCard(
+              icon: Icons.check_circle_outline_rounded,
+              title: 'Other sessions signed out',
+              subtitle: 'Only your current session remains active.',
+              statusLabel: 'Access updated',
+              statusTone: XfxBadgeTone.success,
             ),
             const SizedBox(height: AppSpacing.lg),
-            XfxCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.check_rounded,
-                        size: AppSpacing.iconSm,
-                        color: colors.success,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Text('Access updated', style: typography.cardTitle),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Other devices must sign in again to access your account.',
-                    style: typography.bodyMuted,
-                  ),
-                ],
-              ),
+            const SecurityInfoCard(
+              icon: Icons.shield_outlined,
+              tone: SecurityBadgeTone.success,
+              title: 'Access updated',
+              body:
+                  'Other devices must sign in again to access your account.',
             ),
             const SizedBox(height: AppSpacing.xl),
             XfxButton(
               label: 'Back to Security Centre',
               onPressed: () => Navigator.of(context).pop(),
             ),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       ),
@@ -411,6 +436,7 @@ class _TrustedDevicesScreenState extends State<TrustedDevicesScreen> {
   Widget build(BuildContext context) {
     final vm = context.watch<SecurityAccountViewModel>();
     final typography = context.typography;
+    final colors = context.colors;
 
     final trustedCount = vm.overview?.trustedDevicesCount ?? 0;
     final sessions = vm.sessions;
@@ -424,18 +450,25 @@ class _TrustedDevicesScreenState extends State<TrustedDevicesScreen> {
                 (s.location?.toLowerCase().contains(q) ?? false);
           }).toList();
 
+    final currentDevices = filtered.where((s) => s.isCurrent).toList();
+    final otherDevices = filtered.where((s) => !s.isCurrent).toList();
+
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Trusted devices', style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Manage devices recognised by your account.',
-              style: typography.bodyMuted,
+            SecurityHeroCard(
+              icon: Icons.phonelink_lock_outlined,
+              title: 'Trusted devices',
+              subtitle: 'Manage devices recognised by your account.',
+              statusLabel: trustedCount <= 1
+                  ? '1 device'
+                  : '$trustedCount devices',
+              statusTone: XfxBadgeTone.success,
             ),
             const SizedBox(height: AppSpacing.lg),
             if (trustedCount <= 1 && vm.otherSessions.isEmpty)
@@ -444,11 +477,15 @@ class _TrustedDevicesScreenState extends State<TrustedDevicesScreen> {
                 onContactSupport: widget.onContactSupport,
               )
             else ...[
-              XfxTextField(
-                label: 'Search devices',
-                hint: 'Filter by device name or location',
-                controller: _searchCtrl,
-                onChanged: (v) => setState(() => _query = v),
+              XfxCard(
+                elevated: true,
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: XfxTextField(
+                  label: 'Search devices',
+                  hint: 'Filter by device name or location',
+                  controller: _searchCtrl,
+                  onChanged: (v) => setState(() => _query = v),
+                ),
               ),
               const SizedBox(height: AppSpacing.lg),
               if (filtered.isEmpty && _query.trim().isNotEmpty)
@@ -465,47 +502,49 @@ class _TrustedDevicesScreenState extends State<TrustedDevicesScreen> {
                   onContactSupport: widget.onContactSupport,
                 )
               else ...[
-                for (var i = 0; i < filtered.length; i++)
-                  if (filtered[i].isCurrent) ...[
-                    XfxCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            filtered[i].deviceName,
-                            style: typography.cardTitle,
-                          ),
-                          const SizedBox(height: AppSpacing.xxs),
-                          Text(
-                            'This device · Last seen ${AppFormatters.formatDate(filtered[i].lastActiveAt)}',
-                            style: typography.bodyMuted,
-                          ),
-                        ],
-                      ),
+                for (final device in currentDevices) ...[
+                  SecurityInfoCard(
+                    icon: Icons.smartphone_rounded,
+                    tone: SecurityBadgeTone.success,
+                    title: device.deviceName,
+                    body:
+                        'This device · Last seen ${AppFormatters.formatDate(device.lastActiveAt)}',
+                    trailing: const XfxStatusBadge(
+                      label: 'This device',
+                      tone: XfxBadgeTone.success,
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                  ] else
-                    XfxNavRow(
-                      title: filtered[i].deviceName,
-                      subtitle:
-                          '${filtered[i].platform} · Last seen ${AppFormatters.formatDate(filtered[i].lastActiveAt)}',
-                      showDivider: i < filtered.length - 1,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => ChangeNotifierProvider.value(
-                            value: vm,
-                            child: DeviceDetailsScreen(device: filtered[i]),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+                if (otherDevices.isNotEmpty)
+                  SecuritySectionGroup(
+                    title: 'Other recognised devices',
+                    items: [
+                      for (final device in otherDevices)
+                        SecurityMenuItem(
+                          icon: Icons.devices_other_rounded,
+                          title: device.deviceName,
+                          subtitle:
+                              '${device.platform} · Last seen ${AppFormatters.formatDate(device.lastActiveAt)}',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => ChangeNotifierProvider.value(
+                                value: vm,
+                                child: DeviceDetailsScreen(device: device),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                const SizedBox(height: AppSpacing.lg),
+                    ],
+                  ),
+                const SizedBox(height: AppSpacing.md),
                 Text(
                   'Removing trust requires verification at the next sign-in.',
                   style: typography.bodyMuted,
                 ),
               ],
             ],
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       ),
@@ -526,23 +565,22 @@ class NoAdditionalTrustedDevicesView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Only this device is trusted', style: typography.sectionTitle),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          'Devices you choose to trust after successful verification will appear here.',
-          style: typography.bodyMuted,
+        const SecurityInfoCard(
+          icon: Icons.smartphone_rounded,
+          tone: SecurityBadgeTone.success,
+          title: 'Only this device is trusted',
+          body:
+              'Devices you choose to trust after successful verification will appear here.',
         ),
-        const SizedBox(height: AppSpacing.lg),
-        XfxCard(
-          child: Text(
-            'No financial action is performed on this screen.',
-            style: typography.bodyMuted,
-          ),
+        const SizedBox(height: AppSpacing.md),
+        const SecurityInfoCard(
+          icon: Icons.info_outline_rounded,
+          tone: SecurityBadgeTone.neutral,
+          title: 'Account safety',
+          body: 'No financial action is performed on this screen.',
         ),
         const SizedBox(height: AppSpacing.xl),
         XfxButton(label: 'Back to security', onPressed: onBack),
@@ -572,23 +610,21 @@ class DeviceNoSearchResultsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('No matching devices', style: typography.sectionTitle),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          'Clear your search to see your trusted devices.',
-          style: typography.bodyMuted,
+        const SecurityInfoCard(
+          icon: Icons.search_off_rounded,
+          tone: SecurityBadgeTone.neutral,
+          title: 'No matching devices',
+          body: 'Clear your search to see your trusted devices.',
         ),
-        const SizedBox(height: AppSpacing.lg),
-        XfxCard(
-          child: Text(
-            'No financial action is performed on this screen.',
-            style: typography.bodyMuted,
-          ),
+        const SizedBox(height: AppSpacing.md),
+        const SecurityInfoCard(
+          icon: Icons.info_outline_rounded,
+          tone: SecurityBadgeTone.neutral,
+          title: 'Account safety',
+          body: 'No financial action is performed on this screen.',
         ),
         const SizedBox(height: AppSpacing.xl),
         XfxButton(label: 'Clear search', onPressed: onClearSearch),
@@ -618,35 +654,48 @@ class DeviceDetailsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final vm = context.read<SecurityAccountViewModel>();
     final typography = context.typography;
+    final colors = context.colors;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(device.deviceName, style: typography.pageTitle),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Recognised device details.',
-              style: typography.bodyMuted,
+            SecurityHeroCard(
+              icon: Icons.devices_other_rounded,
+              title: device.deviceName,
+              subtitle: 'Recognised device details.',
+              statusLabel: device.platform,
+              statusTone: XfxBadgeTone.success,
             ),
             const SizedBox(height: AppSpacing.lg),
-            XfxNavRow(
-              title: 'Device type',
-              subtitle: '${device.deviceName} · ${device.platform}',
+            SecuritySectionGroup(
+              title: 'Device details',
+              items: [
+                SecurityMenuItem(
+                  icon: Icons.smartphone_rounded,
+                  title: 'Device type',
+                  subtitle: '${device.deviceName} · ${device.platform}',
+                  showChevron: false,
+                ),
+                SecurityMenuItem(
+                  icon: Icons.schedule_rounded,
+                  title: 'Last seen',
+                  subtitle: AppFormatters.formatDateTime(device.lastActiveAt),
+                  showChevron: false,
+                ),
+                SecurityMenuItem(
+                  icon: Icons.location_on_outlined,
+                  title: 'Approximate location',
+                  subtitle: device.location ?? 'Unavailable',
+                  showChevron: false,
+                ),
+              ],
             ),
-            XfxNavRow(
-              title: 'Last seen',
-              subtitle: AppFormatters.formatDateTime(device.lastActiveAt),
-            ),
-            XfxNavRow(
-              title: 'Approximate location',
-              subtitle: device.location ?? 'Unavailable',
-              showDivider: false,
-            ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
             Text(
               'Removing trust does not replace signing out active sessions.',
               style: typography.bodyMuted,
@@ -663,6 +712,7 @@ class DeviceDetailsScreen extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       ),
@@ -696,10 +746,11 @@ class _RemoveDeviceScreenState extends State<RemoveDeviceScreen> {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<SecurityAccountViewModel>();
-    final typography = context.typography;
+    final colors = context.colors;
     final requiresMfa = vm.overview?.mfaEnabled == true;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPadding,
@@ -708,33 +759,32 @@ class _RemoveDeviceScreenState extends State<RemoveDeviceScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Remove device trust?', style: typography.pageTitle),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Verify this change before continuing.',
-                style: typography.bodyMuted,
+              const SecurityHeroCard(
+                icon: Icons.phonelink_erase_outlined,
+                title: 'Remove device trust?',
+                subtitle: 'Verify this change before continuing.',
+                statusLabel: 'Verification',
+                statusTone: XfxBadgeTone.warning,
               ),
               const SizedBox(height: AppSpacing.lg),
-              XfxCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(widget.device.deviceName, style: typography.cardTitle),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      'This device must verify its identity at the next sign-in.',
-                      style: typography.bodyMuted,
-                    ),
-                  ],
-                ),
+              SecurityInfoCard(
+                icon: Icons.devices_other_rounded,
+                tone: SecurityBadgeTone.warning,
+                title: widget.device.deviceName,
+                body:
+                    'This device must verify its identity at the next sign-in.',
               ),
               if (requiresMfa) ...[
                 const SizedBox(height: AppSpacing.lg),
-                XfxPinInput(
-                  controller: _codeCtrl,
-                  length: 6,
-                  label: 'Authenticator code',
-                  validator: (v) => AppValidators.otp(v, length: 6),
+                XfxCard(
+                  elevated: true,
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: XfxPinInput(
+                    controller: _codeCtrl,
+                    length: 6,
+                    label: 'Authenticator code',
+                    validator: (v) => AppValidators.otp(v, length: 6),
+                  ),
                 ),
               ],
               if (vm.actionError != null) ...[
@@ -766,6 +816,7 @@ class _RemoveDeviceScreenState extends State<RemoveDeviceScreen> {
                 variant: XfxButtonVariant.secondary,
                 onPressed: () => Navigator.of(context).pop(),
               ),
+              const SizedBox(height: AppSpacing.lg),
             ],
           ),
         ),

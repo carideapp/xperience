@@ -86,6 +86,42 @@ class FirebaseWalletRepository implements WalletRepository {
   }
 
   @override
+  Stream<VirtualAccount?> watchVirtualAccount() {
+    final uid = _firebase.auth.currentUser?.uid;
+    if (uid == null) return Stream.value(null);
+    return _firebase.firestore
+        .collection('virtual_accounts')
+        .doc(uid)
+        .snapshots()
+        .map((snap) {
+      final data = snap.data();
+      if (!snap.exists || data == null) return null;
+      return VirtualAccount.fromMap(data, fallbackUserId: snap.id);
+    });
+  }
+
+  @override
+  Future<VirtualAccount> generateVirtualAccount({required String bvn}) async {
+    final res = await _firebase.callFunction('generateVirtualAccount', {
+      'bvn': bvn.trim(),
+    });
+    final payload = res['virtualAccount'] is Map
+        ? Map<String, dynamic>.from(res['virtualAccount'] as Map)
+        : res;
+    final account = VirtualAccount.fromMap(
+      payload,
+      fallbackUserId: _firebase.auth.currentUser?.uid,
+    );
+    if (account.accountNumber.isEmpty) {
+      throw const AppException(
+        kind: AppErrorKind.server,
+        message: 'Unable to retrieve your virtual account details. Please try again.',
+      );
+    }
+    return account;
+  }
+
+  @override
   Stream<List<WalletTransaction>> watchTransactions({
     AppCurrency? currency,
     TransactionType? type,
@@ -131,7 +167,7 @@ class FirebaseWalletRepository implements WalletRepository {
   }
 
   @override
-  Future<({String paymentUrl, String reference})> initiateDeposit({
+  Future<DepositInitiationResult> initiateDeposit({
     required AppCurrency currency,
     required double amount,
     required String paymentMethod,
@@ -141,9 +177,37 @@ class FirebaseWalletRepository implements WalletRepository {
       'amount': amount,
       'paymentMethod': paymentMethod,
     });
-    return (
-      paymentUrl: res['paymentUrl'] as String? ?? '',
-      reference: res['reference'] as String? ?? '',
+    final paymentUrl = (res['paymentUrl'] as String? ?? '').trim();
+    final reference = (res['reference'] as String? ?? '').trim();
+    final rawBankTransfer = res['bankTransfer'];
+    final BankTransferInstructions? bankTransfer = rawBankTransfer is Map
+        ? BankTransferInstructions.fromMap(
+            Map<String, dynamic>.from(rawBankTransfer),
+            fallbackReference: reference,
+            fallbackAmount: amount,
+            fallbackCurrency: currency.code,
+          )
+        : null;
+
+    if (bankTransfer != null) {
+      if (bankTransfer.accountNumber.isEmpty) {
+        throw const AppException(
+          kind: AppErrorKind.server,
+          message:
+              'Unable to retrieve bank transfer account details. Please try again.',
+        );
+      }
+    } else if (paymentUrl.isEmpty) {
+      throw const AppException(
+        kind: AppErrorKind.server,
+        message: 'Unable to open the payment page. Please try again.',
+      );
+    }
+
+    return DepositInitiationResult(
+      paymentUrl: paymentUrl,
+      reference: reference,
+      bankTransfer: bankTransfer,
     );
   }
 

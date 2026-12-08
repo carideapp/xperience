@@ -61,6 +61,35 @@ function toDraft(pkg: PackageAdminConfig): PackageDraft {
   };
 }
 
+const STANDARD_PACKAGES: ReadonlyArray<{ id: string; name: string }> = [
+  { id: 'xfx_smart', name: 'XFX SMART' },
+  { id: 'xfx_smartpro', name: 'XFX SMARTPRO' },
+];
+
+function createEmptyPackageConfig(id: string, name: string): PackageAdminConfig {
+  return {
+    id,
+    name,
+    description: '',
+    subscriptionPriceNgn: null,
+    subscriptionPriceUsd: null,
+    validityMonths: null,
+    indicativeMonthlyReturnMin: null,
+    indicativeMonthlyReturnMax: null,
+    riskClassification: '',
+    tradingApproach: '',
+    availableDurationsMonths: [],
+    isAvailable: false,
+    minInvestmentNgn: null,
+    maxInvestmentNgn: null,
+    minInvestmentUsd: null,
+    maxInvestmentUsd: null,
+    benefits: [],
+    updatedAt: null,
+    updatedBy: null,
+  };
+}
+
 function parseOptionalNumber(raw: string, label: string, integerOnly = false): { value: number | null; error?: string } {
   const trimmed = raw.trim();
   if (!trimmed) return { value: null };
@@ -109,7 +138,11 @@ function validateAndBuildPayload(draft: PackageDraft): {
   if (usdPrice.error) errors.subscriptionPriceUsd = usdPrice.error;
 
   const validity = parseOptionalNumber(draft.validityMonths, 'Validity (months)', true);
-  if (validity.error) errors.validityMonths = validity.error;
+  if (validity.error) {
+    errors.validityMonths = validity.error;
+  } else if (validity.value === null) {
+    errors.validityMonths = 'Validity (months) is required (whole number 1–120).';
+  }
 
   const retMin = parseOptionalNumber(draft.indicativeMonthlyReturnMin, 'Minimum indicative return');
   if (retMin.error) errors.indicativeMonthlyReturnMin = retMin.error;
@@ -265,6 +298,19 @@ export function PackagesPage() {
     setFeedback(null);
   };
 
+  const handleInitPackage = (id: string, name: string) => {
+    if (packages.some((p) => p.id === id)) return;
+    const emptyPkg = createEmptyPackageConfig(id, name);
+    setPackages((prev) => [...prev, emptyPkg]);
+    setDrafts((prev) => ({ ...prev, [id]: toDraft(emptyPkg) }));
+    setFieldErrors((prev) => ({ ...prev, [id]: {} }));
+    setFeedback(null);
+  };
+
+  const missingStandardPackages = STANDARD_PACKAGES.filter(
+    (sp) => !packages.some((p) => p.id === sp.id)
+  );
+
   return (
     <PermissionGuard permission="manage_packages">
       <div className="form-stack">
@@ -275,9 +321,21 @@ export function PackagesPage() {
               Configure XFX SMART and XFX SMARTPRO pricing, validity, indicative returns, and eligibility rules.
             </p>
           </div>
-          <Button variant="secondary" onClick={() => void load()} disabled={loading}>
-            Refresh
-          </Button>
+          <div className="toolbar-group">
+            {missingStandardPackages.map((sp) => (
+              <Button
+                key={sp.id}
+                variant="primary"
+                onClick={() => handleInitPackage(sp.id, sp.name)}
+                disabled={loading}
+              >
+                + Configure {sp.name}
+              </Button>
+            ))}
+            <Button variant="secondary" onClick={() => void load()} disabled={loading}>
+              Refresh
+            </Button>
+          </div>
         </div>
 
         {feedback && <Banner tone={feedback.tone} message={feedback.message} />}
@@ -287,12 +345,24 @@ export function PackagesPage() {
         ) : error ? (
           <StateView kind="error" message={error} onRetry={() => void load()} />
         ) : packages.length === 0 ? (
-          <StateView
-            kind="empty"
-            title="No packages configured"
-            message="No XFX SMART or XFX SMARTPRO package documents exist in Firestore yet."
-            onRetry={() => void load()}
-          />
+          <div className="card form-stack">
+            <Banner
+              tone="warning"
+              title="No packages configured yet"
+              message="No XFX SMART or XFX SMARTPRO package documents exist in Firestore yet. Click a button below to create and configure each package with your live pricing and terms."
+            />
+            <div className="toolbar-group">
+              {STANDARD_PACKAGES.map((sp) => (
+                <Button
+                  key={sp.id}
+                  variant="primary"
+                  onClick={() => handleInitPackage(sp.id, sp.name)}
+                >
+                  + Configure {sp.name}
+                </Button>
+              ))}
+            </div>
+          </div>
         ) : (
           <div className="form-stack">
             {packages.map((pkg) => {

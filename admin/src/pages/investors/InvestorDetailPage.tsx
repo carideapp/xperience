@@ -16,8 +16,10 @@ import {
 } from '../../components';
 import { adminApi } from '../../services/adminApi';
 import type {
+  AccountRequestRecord,
   AdminInvestorDetail,
   InvestmentAdminRecord,
+  InvestorBankAccountRecord,
   SubscriptionAdminRecord,
   TransactionAdminRecord,
   WithdrawalAdminRecord,
@@ -108,6 +110,41 @@ const TRANSACTION_COLUMNS: ColumnDef<TransactionAdminRecord>[] = [
   { key: 'createdAt', header: 'Date', render: (r) => formatDateTime(r.createdAt) },
 ];
 
+const BANK_ACCOUNT_COLUMNS: ColumnDef<InvestorBankAccountRecord>[] = [
+  { key: 'bankName', header: 'Bank Name', render: (r) => r.bankName || '—' },
+  { key: 'accountNumber', header: 'Account Number', render: (r) => <span className="mono">{r.accountNumber || '—'}</span> },
+  { key: 'accountName', header: 'Account Name', render: (r) => r.accountName || '—' },
+  { key: 'currency', header: 'Currency', render: (r) => r.currency },
+  {
+    key: 'flags',
+    header: 'Status',
+    render: (r) => (
+      <div className="toolbar-group">
+        {r.isDefault && <StatusBadge label="default" tone="primary" />}
+        <StatusBadge label={r.isVerified ? 'verified' : 'unverified'} tone={r.isVerified ? 'success' : 'neutral'} />
+      </div>
+    ),
+  },
+  { key: 'createdAt', header: 'Added', render: (r) => formatDateTime(r.createdAt) },
+];
+
+const ACCOUNT_REQUEST_COLUMNS: ColumnDef<AccountRequestRecord>[] = [
+  { key: 'createdAt', header: 'Submitted', render: (r) => formatDateTime(r.createdAt) },
+  { key: 'type', header: 'Type', render: (r) => <StatusBadge label={r.type.replace(/_/g, ' ')} tone="primary" /> },
+  {
+    key: 'details',
+    header: 'Details',
+    render: (r) => (
+      <div>
+        {r.newEmail && <div className="mono">New email: {r.newEmail}</div>}
+        <div>{r.reason || '—'}</div>
+      </div>
+    ),
+  },
+  { key: 'status', header: 'Status', render: (r) => <StatusBadge label={r.status} /> },
+  { key: 'resolution', header: 'Resolution', render: (r) => r.resolutionReason || '—' },
+];
+
 export function InvestorDetailPage() {
   const { uid } = useParams<{ uid: string }>();
   const { can } = useAuth();
@@ -192,8 +229,8 @@ export function InvestorDetailPage() {
       <div className="page-header">
         <div>
           <div className="toolbar-group">
-            <Link to="/investors" className="btn btn-ghost btn-sm">
-              ← Back to Investors
+            <Link to="/users" className="btn btn-ghost btn-sm">
+              ← Back to Users
             </Link>
           </div>
           <h1 className="page-title">
@@ -393,7 +430,7 @@ export function InvestorDetailPage() {
             <div className="toolbar">
               <h2 className="section-title">KYC Summary</h2>
               {can('review_kyc') && (
-                <Link to="/kyc" className="btn btn-secondary btn-sm">
+                <Link to="/users?tab=kyc" className="btn btn-secondary btn-sm">
                   Open KYC Queue
                 </Link>
               )}
@@ -491,6 +528,122 @@ export function InvestorDetailPage() {
                 caption="Investor transactions"
                 rows={detail.transactions}
                 columns={TRANSACTION_COLUMNS}
+                rowKey={(r) => r.id}
+                pageSize={10}
+              />
+            )}
+          </section>
+
+          <section className="form-stack">
+            <h2 className="section-title">Bank Accounts</h2>
+            {(detail.bankAccounts ?? []).length === 0 ? (
+              <StateView
+                kind="empty"
+                title="No bank accounts saved"
+                message="This investor has not saved any payout bank accounts yet."
+              />
+            ) : (
+              <DataTable
+                caption="Investor bank accounts"
+                rows={detail.bankAccounts}
+                columns={BANK_ACCOUNT_COLUMNS}
+                rowKey={(r) => r.id}
+                pageSize={10}
+              />
+            )}
+          </section>
+
+          <section className="card-elevated form-stack">
+            <h2 className="section-title">Referral Stats &amp; Wallets</h2>
+            <div className="stats-grid">
+              <StatCard
+                label="Referral Code"
+                value={detail.referralStats?.referralCode ? <span className="mono">{detail.referralStats.referralCode}</span> : 'Not assigned'}
+              />
+              <StatCard
+                label="Total Referrals"
+                value={(detail.referralStats?.totalReferrals ?? 0).toLocaleString()}
+                hint={`Active: ${(detail.referralStats?.activeReferrals ?? 0).toLocaleString()}`}
+              />
+              <StatCard
+                label="Referred By"
+                value={detail.referralStats?.referredByCode || detail.referralStats?.referredBy || 'None'}
+              />
+            </div>
+
+            {detail.referralWallets === null ? (
+              <StateView
+                kind="empty"
+                title="No referral wallet initialized"
+                message="This investor has no referral commission wallet balances yet."
+              />
+            ) : (
+              <div className="two-col-grid">
+                <div className="card form-stack">
+                  <h3 className="section-title">Direct Referral Wallet</h3>
+                  <div className="stats-grid">
+                    <StatCard
+                      label="Available (NGN)"
+                      value={<CurrencyAmount amount={detail.referralWallets.directReferral.availableNgn} currency="NGN" />}
+                    />
+                    <StatCard
+                      label="Available (USD)"
+                      value={<CurrencyAmount amount={detail.referralWallets.directReferral.availableUsd} currency="USD" />}
+                    />
+                    <StatCard
+                      label="Lifetime Earned (NGN)"
+                      value={<CurrencyAmount amount={detail.referralWallets.directReferral.lifetimeEarnedNgn} currency="NGN" />}
+                    />
+                    <StatCard
+                      label="Lifetime Earned (USD)"
+                      value={<CurrencyAmount amount={detail.referralWallets.directReferral.lifetimeEarnedUsd} currency="USD" />}
+                    />
+                  </div>
+                </div>
+
+                <div className="card form-stack">
+                  <h3 className="section-title">Profit Share Wallet</h3>
+                  <div className="stats-grid">
+                    <StatCard
+                      label="Available (NGN)"
+                      value={<CurrencyAmount amount={detail.referralWallets.profitShare.availableNgn} currency="NGN" />}
+                    />
+                    <StatCard
+                      label="Available (USD)"
+                      value={<CurrencyAmount amount={detail.referralWallets.profitShare.availableUsd} currency="USD" />}
+                    />
+                    <StatCard
+                      label="Lifetime Earned (NGN)"
+                      value={<CurrencyAmount amount={detail.referralWallets.profitShare.lifetimeEarnedNgn} currency="NGN" />}
+                    />
+                    <StatCard
+                      label="Lifetime Earned (USD)"
+                      value={<CurrencyAmount amount={detail.referralWallets.profitShare.lifetimeEarnedUsd} currency="USD" />}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+
+          <section className="form-stack">
+            <div className="toolbar">
+              <h2 className="section-title">Account Requests</h2>
+              <Link to="/users?tab=requests" className="btn btn-secondary btn-sm">
+                Manage All Requests
+              </Link>
+            </div>
+            {(detail.accountRequests ?? []).length === 0 ? (
+              <StateView
+                kind="empty"
+                title="No account requests"
+                message="No email change or account closure requests recorded for this investor."
+              />
+            ) : (
+              <DataTable
+                caption="Investor account requests"
+                rows={detail.accountRequests}
+                columns={ACCOUNT_REQUEST_COLUMNS}
                 rowKey={(r) => r.id}
                 pageSize={10}
               />

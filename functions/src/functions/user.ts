@@ -4,6 +4,13 @@ import { resendApiKey, resendFromEmail, termiiApiKey, termiiSenderId } from '../
 import { requireAuth, writeAuditLog, writeNotification } from '../utils/helpers';
 import { buildTransactionalEmailHtml, sendResendEmailSafe } from '../notifications/resend';
 import { createAndSendPhoneOtpChallenge } from '../notifications/termii';
+import {
+  buildInitialReferralWallet,
+  generateReferralCodeCandidate,
+  normalizeReferralCode,
+  validateReferralAttribution,
+} from '../referrals/referralLogic';
+import { createSupportConversationRecord } from './support';
 
 export const bootstrapUserProfile = onCall(async (request) => {
   const uid = requireAuth(request);
@@ -12,7 +19,20 @@ export const bootstrapUserProfile = onCall(async (request) => {
     lastName?: string;
     phoneNumber?: string;
     country?: string;
+    referralCode?: string;
   };
+
+  const rawReferralCode = data.referralCode?.trim() ?? '';
+  let normalizedInputCode: string | null = null;
+  if (rawReferralCode.length > 0) {
+    normalizedInputCode = normalizeReferralCode(rawReferralCode);
+    if (!normalizedInputCode) {
+      throw new HttpsError(
+        'invalid-argument',
+        'Please enter a valid referral code (6-16 letters or numbers).'
+      );
+    }
+  }
 
   const authUser = await auth.getUser(uid);
   const email = authUser.email ?? '';
@@ -23,13 +43,66 @@ export const bootstrapUserProfile = onCall(async (request) => {
 
   const userRef = db.collection('users').doc(uid);
   const walletRef = db.collection('wallets').doc(uid);
+  const referralWalletRef = db.collection('referral_wallets').doc(uid);
+  const referralDocRef = db.collection('referrals').doc(uid);
 
-  await db.runTransaction(async (trx) => {
-    const [userSnap, walletSnap] = await Promise.all([trx.get(userRef), trx.get(walletRef)]);
+  const candidates = Array.from({ length: 5 }, () => generateReferralCodeCandidate());
+
+  const result = await db.runTransaction(async (trx) => {
+    const reads: Promise<FirebaseFirestore.DocumentSnapshot>[] = [
+      trx.get(userRef),
+      trx.get(walletRef),
+      trx.get(referralWalletRef),
+      ...candidates.map((c) => trx.get(db.collection('referral_codes').doc(c))),
+    ];
+    if (normalizedInputCode) {
+      reads.push(trx.get(db.collection('referral_codes').doc(normalizedInputCode)));
+    }
+
+    const snapshots = await Promise.all(reads);
+    const userSnap = snapshots[0];
+    const walletSnap = snapshots[1];
+    const referralWalletSnap = snapshots[2];
+    const candidateSnaps = snapshots.slice(3, 3 + candidates.length);
+    const inputCodeSnap = normalizedInputCode ? snapshots[3 + candidates.length] : null;
+
+    let validatedReferrerId: string | null = null;
+
+    if (!userSnap.exists && normalizedInputCode) {
+      if (!inputCodeSnap || !inputCodeSnap.exists) {
+        throw new HttpsError('invalid-argument', 'Referral code not found.');
+      }
+      const referrerUid = String(inputCodeSnap.data()?.userId ?? '').trim();
+      const attribution = validateReferralAttribution({
+        subscriberUid: uid,
+        existingReferredBy: null,
+        referrerUid,
+      });
+      if (!attribution.valid) {
+        throw new HttpsError('invalid-argument', attribution.reason ?? 'Invalid referral code.');
+      }
+      const referrerUserSnap = await trx.get(db.collection('users').doc(referrerUid));
+      if (!referrerUserSnap.exists) {
+        throw new HttpsError('invalid-argument', 'Referrer account is unavailable.');
+      }
+      const refStatus = String(referrerUserSnap.data()?.accountStatus ?? 'active');
+      if (refStatus === 'suspended' || refStatus === 'closed') {
+        throw new HttpsError('invalid-argument', 'This referral code is currently inactive.');
+      }
+      validatedReferrerId = referrerUid;
+    }
+
     const now = Timestamp.now();
+    const freeIdx = candidateSnaps.findIndex((s) => !s.exists);
+    let assignedReferralCode: string | null = null;
 
     if (!userSnap.exists) {
-      trx.set(userRef, {
+      if (freeIdx === -1) {
+        throw new HttpsError('internal', 'Unable to assign a referral code. Please try again.');
+      }
+      assignedReferralCode = candidates[freeIdx];
+
+      const userPayload: Record<string, unknown> = {
         uid,
         firstName,
         lastName,
@@ -43,6 +116,10 @@ export const bootstrapUserProfile = onCall(async (request) => {
         accountStatus: 'active',
         role: 'investor',
         preferredLanguage: 'en',
+        referralCode: assignedReferralCode,
+        referredBy: validatedReferrerId,
+        referredByCode: validatedReferrerId ? normalizedInputCode : null,
+        referredAt: validatedReferrerId ? now : null,
         notificationPreferences: {
           pushEnabled: true,
           emailEnabled: true,
@@ -50,7 +127,53 @@ export const bootstrapUserProfile = onCall(async (request) => {
           marketingEnabled: false,
         },
         createdAt: now,
+      };
+
+      trx.set(userRef, userPayload);
+      trx.set(db.collection('referral_codes').doc(assignedReferralCode), {
+        code: assignedReferralCode,
+        userId: uid,
+        createdAt: now,
       });
+
+      if (validatedReferrerId && normalizedInputCode) {
+        trx.set(referralDocRef, {
+          referrerId: validatedReferrerId,
+          referredUserId: uid,
+          referredDisplayName: `${firstName} ${lastName}`.trim() || 'Investor',
+          referralCodeUsed: normalizedInputCode,
+          registeredAt: now,
+          subscriptionStatus: 'none',
+          selectedPackageId: null,
+          selectedPackageName: null,
+          investmentStatus: 'none',
+          totalEligibleProfitNgn: 0,
+          totalEligibleProfitUsd: 0,
+          totalDirectCommissionNgn: 0,
+          totalDirectCommissionUsd: 0,
+          totalProfitShareCommissionNgn: 0,
+          totalProfitShareCommissionUsd: 0,
+          updatedAt: now,
+        });
+      }
+    } else {
+      // Existing user: NEVER overwrite referredBy/referredByCode/referredAt.
+      // Lazily ensure referralCode exists for legacy users.
+      const existingCode = userSnap.data()?.referralCode as string | undefined;
+      if (existingCode) {
+        assignedReferralCode = existingCode;
+      } else {
+        if (freeIdx === -1) {
+          throw new HttpsError('internal', 'Unable to assign a referral code. Please try again.');
+        }
+        assignedReferralCode = candidates[freeIdx];
+        trx.update(userRef, { referralCode: assignedReferralCode });
+        trx.set(db.collection('referral_codes').doc(assignedReferralCode), {
+          code: assignedReferralCode,
+          userId: uid,
+          createdAt: now,
+        });
+      }
     }
 
     if (!walletSnap.exists) {
@@ -73,9 +196,15 @@ export const bootstrapUserProfile = onCall(async (request) => {
         updatedAt: now,
       });
     }
+
+    if (!referralWalletSnap.exists) {
+      trx.set(referralWalletRef, buildInitialReferralWallet(uid, now));
+    }
+
+    return { referralCode: assignedReferralCode };
   });
 
-  return { initialized: true };
+  return { initialized: true, referralCode: result.referralCode };
 });
 
 export const requestEmailChange = onCall(
@@ -201,7 +330,12 @@ export const requestAccountClosure = onCall(
 
 export const submitSupportRequest = onCall(async (request) => {
   const uid = requireAuth(request);
-  const data = (request.data ?? {}) as { subject?: string; message?: string };
+  const data = (request.data ?? {}) as {
+    subject?: string;
+    message?: string;
+    category?: string;
+    reference?: string;
+  };
   const subject = data.subject?.trim();
   const message = data.message?.trim();
 
@@ -209,13 +343,22 @@ export const submitSupportRequest = onCall(async (request) => {
     throw new HttpsError('invalid-argument', 'Please provide both a subject and message.');
   }
 
-  const ref = await db.collection('support_requests').add({
-    userId: uid,
-    subject,
-    message,
-    status: 'open',
-    createdAt: Timestamp.now(),
-  });
+  const [ref, conversation] = await Promise.all([
+    db.collection('support_requests').add({
+      userId: uid,
+      subject,
+      message,
+      status: 'open',
+      createdAt: Timestamp.now(),
+    }),
+    createSupportConversationRecord({
+      uid,
+      subject: subject.slice(0, 150),
+      message: message.slice(0, 2000),
+      category: data.category ?? null,
+      reference: data.reference ?? null,
+    }),
+  ]);
 
-  return { ticketId: ref.id };
+  return { ticketId: ref.id, conversationId: conversation.conversationId };
 });

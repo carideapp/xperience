@@ -32,16 +32,19 @@ class ProfitEligibilityScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<WithdrawalsViewModel>();
+    final colors = context.colors;
     final typography = context.typography;
     final currency = vm.selectedCurrency;
     final eligibleProfit = vm.eligibleProfitForSelectedCurrency;
     final window = vm.windowStatus;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: _buildBody(
         context,
         vm,
+        colors,
         typography,
         currency,
         eligibleProfit,
@@ -53,6 +56,7 @@ class ProfitEligibilityScreen extends StatelessWidget {
   Widget _buildBody(
     BuildContext context,
     WithdrawalsViewModel vm,
+    AppSemanticColors colors,
     AppTypographyExtension typography,
     AppCurrency currency,
     double? eligibleProfit,
@@ -98,42 +102,78 @@ class ProfitEligibilityScreen extends StatelessWidget {
       return ListView(
         padding: AppSpacing.screenPadding,
         children: [
-          Text('Next withdrawal window', style: typography.pageTitle),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Profit requests are available during the Saturday window.',
-            style: typography.bodyMuted,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          XfxCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Window closed', style: typography.cardTitle),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Next window: ${WithdrawalFormatters.nextWindowSummary(window)}',
-                  style: typography.bodyMuted,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          XfxKeyValueRow(
-            label: 'Eligible profit',
-            value: AppFormatters.formatCurrency(
+          _ProfitHeroCard(
+            icon: Icons.schedule_rounded,
+            title: 'Next withdrawal window',
+            subtitle: 'Eligible profit · ${currency.code}',
+            amountText: AppFormatters.formatCurrency(
               eligibleProfit,
               currency: currency,
             ),
-            subtitle: currency.code,
-            showDivider: false,
+            badgeLabel: 'Window closed',
+            badgeEmphasized: false,
+            footnote:
+                'Profit requests are available during the Saturday window.',
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          XfxCard(
+            elevated: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: AppSpacing.iconBadgeSize,
+                      height: AppSpacing.iconBadgeSize,
+                      decoration: BoxDecoration(
+                        color: colors.warningSurface,
+                        borderRadius:
+                            BorderRadius.circular(AppSpacing.radiusMd),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.event_available_outlined,
+                        size: AppSpacing.iconSm,
+                        color: colors.warning,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Window closed', style: typography.cardTitle),
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            'Next window: ${WithdrawalFormatters.nextWindowSummary(window)}',
+                            style: typography.bodyMuted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                XfxKeyValueRow(
+                  label: 'Eligible profit',
+                  value: AppFormatters.formatCurrency(
+                    eligibleProfit,
+                    currency: currency,
+                  ),
+                  subtitle: currency.code,
+                  showDivider: false,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
             'Your balance is unaffected. Matured capital withdrawal remains available when eligible.',
             style: typography.bodyMuted,
           ),
-          const SizedBox(height: AppSpacing.xxl),
+          const SizedBox(height: AppSpacing.xl),
           XfxButton(
             label: 'View withdrawal history',
             onPressed: onOpenHistory,
@@ -153,41 +193,62 @@ class ProfitEligibilityScreen extends StatelessWidget {
     return ListView(
       padding: AppSpacing.screenPadding,
       children: [
-        Text('Profit withdrawal', style: typography.pageTitle),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          'Saturday withdrawal window is open.',
-          style: typography.bodyMuted,
+        _ProfitHeroCard(
+          icon: Icons.trending_up_rounded,
+          title: 'Profit withdrawal',
+          subtitle: 'Eligible profit · ${currency.code}',
+          amountText: AppFormatters.formatCurrency(
+            eligibleProfit,
+            currency: currency,
+          ),
+          badgeLabel: 'Saturday window open',
+          badgeEmphasized: true,
+          footnote: 'Saturday withdrawal window is open.',
         ),
         const SizedBox(height: AppSpacing.lg),
         XfxCard(
+          elevated: true,
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                AppFormatters.formatCurrency(
-                  eligibleProfit,
-                  currency: currency,
-                ),
-                style: typography.financialMedium,
+              Row(
+                children: [
+                  Container(
+                    width: AppSpacing.iconBadgeSize,
+                    height: AppSpacing.iconBadgeSize,
+                    decoration: BoxDecoration(
+                      color: colors.successSurface,
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.verified_outlined,
+                      size: AppSpacing.iconSm,
+                      color: colors.success,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Text(
+                      'Window verification',
+                      style: typography.cardTitle,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Eligible profit · ${currency.code}',
-                style: typography.bodyMuted,
+              const SizedBox(height: AppSpacing.md),
+              XfxKeyValueRow(
+                label: 'Current window',
+                value: WithdrawalFormatters.windowHoursSummary(window),
+              ),
+              const XfxKeyValueRow(
+                label: 'Eligibility checked',
+                value: 'Confirmed by platform server',
+                showDivider: false,
               ),
             ],
           ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        XfxKeyValueRow(
-          label: 'Current window',
-          value: WithdrawalFormatters.windowHoursSummary(window),
-        ),
-        const XfxKeyValueRow(
-          label: 'Eligibility checked',
-          value: 'Confirmed by platform server',
-          showDivider: false,
         ),
         const SizedBox(height: AppSpacing.md),
         Text(
@@ -202,7 +263,7 @@ class ProfitEligibilityScreen extends StatelessWidget {
             variant: XfxBannerVariant.neutral,
           ),
         ],
-        const SizedBox(height: AppSpacing.xxl),
+        const SizedBox(height: AppSpacing.xl),
         XfxButton(
           label: 'Continue',
           onPressed: hasEligibleProfit
@@ -258,75 +319,82 @@ class _ProfitAmountScreenState extends State<ProfitAmountScreen> {
         : vm.windowStatus?.minWithdrawalUsd;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: AppSpacing.screenPadding,
           children: [
-            Text(
-              _validationBanner != null
+            _ProfitHeroCard(
+              icon: Icons.payments_outlined,
+              title: _validationBanner != null
                   ? 'Check the amount'
-                  : 'How much would you like to withdraw?',
-              style: typography.pageTitle,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              _validationBanner ??
-                  'Enter an amount within your available eligible profit.',
-              style: typography.bodyMuted,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            XfxCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Available eligible profit', style: typography.cardTitle),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    '${AppFormatters.formatCurrency(available, currency: currency)} · ${currency.code}',
-                    style: typography.bodyMuted,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            XfxTextField(
-              label: 'Withdrawal amount (${currency.code})',
-              controller: _amountController,
-              prefixText: '${currency.symbol} ',
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              validator: (v) => AppValidators.amount(
-                v,
-                min: minAmount,
-                max: available,
-                currencySymbol: currency.symbol,
-              ),
-              onChanged: (_) {
-                if (_validationBanner != null) {
-                  setState(() => _validationBanner = null);
-                }
-              },
-            ),
-            if (_validationBanner != null) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Enter ${AppFormatters.formatCurrency(available, currency: currency)} or less.',
-                style: typography.bodyMuted.copyWith(color: colors.error),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.md),
-            XfxNavRow(
-              title: 'Use available amount',
-              subtitle: AppFormatters.formatCurrency(
+                  : 'Profit amount',
+              subtitle: 'Available eligible profit · ${currency.code}',
+              amountText: AppFormatters.formatCurrency(
                 available,
                 currency: currency,
               ),
-              showDivider: false,
-              onTap: () {
-                _amountController.text = available.toStringAsFixed(2);
-                setState(() => _validationBanner = null);
-              },
+              badgeLabel: currency.code,
+              badgeEmphasized: true,
+              footnote: _validationBanner ??
+                  'Enter an amount within your available eligible profit.',
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            XfxCard(
+              elevated: true,
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'How much would you like to withdraw?',
+                    style: typography.cardTitle,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  XfxTextField(
+                    label: 'Withdrawal amount (${currency.code})',
+                    controller: _amountController,
+                    prefixText: '${currency.symbol} ',
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    validator: (v) => AppValidators.amount(
+                      v,
+                      min: minAmount,
+                      max: available,
+                      currencySymbol: currency.symbol,
+                    ),
+                    onChanged: (_) {
+                      if (_validationBanner != null) {
+                        setState(() => _validationBanner = null);
+                      }
+                    },
+                  ),
+                  if (_validationBanner != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      'Enter ${AppFormatters.formatCurrency(available, currency: currency)} or less.',
+                      style: typography.bodyMuted.copyWith(color: colors.error),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.md),
+                  _ProfitActionRow(
+                    icon: Icons.bolt_rounded,
+                    iconBackground: colors.accentTintSurface,
+                    iconColor: colors.primary,
+                    title: 'Use available amount',
+                    subtitle: AppFormatters.formatCurrency(
+                      available,
+                      currency: currency,
+                    ),
+                    onTap: () {
+                      _amountController.text = available.toStringAsFixed(2);
+                      setState(() => _validationBanner = null);
+                    },
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
@@ -378,11 +446,13 @@ class ProfitDestinationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<WithdrawalsViewModel>();
+    final colors = context.colors;
     final typography = context.typography;
     final currency = vm.selectedCurrency;
     final selectedBank = vm.profitDraftBank ?? vm.defaultBankFor(currency);
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: ListView(
         padding: AppSpacing.screenPadding,
@@ -396,18 +466,57 @@ class ProfitDestinationScreen extends StatelessWidget {
           const SizedBox(height: AppSpacing.lg),
           if (selectedBank != null)
             XfxCard(
-              child: Column(
+              elevated: true,
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Selected payout account', style: typography.cardTitle),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    '${selectedBank.bankName} · ${selectedBank.maskedNumber}',
-                    style: typography.bodyMuted,
+                  Container(
+                    width: AppSpacing.iconBadgeSize,
+                    height: AppSpacing.iconBadgeSize,
+                    decoration: BoxDecoration(
+                      color: colors.accentTintSurface,
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.account_balance_outlined,
+                      size: AppSpacing.iconSm,
+                      color: colors.primary,
+                    ),
                   ),
-                  Text(
-                    '${selectedBank.accountName} · ${selectedBank.currency.code}',
-                    style: typography.bodyMuted,
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Selected payout account',
+                                style: typography.cardTitle,
+                              ),
+                            ),
+                            if (selectedBank.isVerified)
+                              const XfxStatusBadge(
+                                label: 'Verified',
+                                tone: XfxBadgeTone.success,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          '${selectedBank.bankName} · ${selectedBank.maskedNumber}',
+                          style: typography.body,
+                        ),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          '${selectedBank.accountName} · ${selectedBank.currency.code}',
+                          style: typography.bodyMuted,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -419,41 +528,60 @@ class ProfitDestinationScreen extends StatelessWidget {
                   'Add a verified bank account in this currency before requesting a withdrawal.',
               variant: XfxBannerVariant.warning,
             ),
-          const SizedBox(height: AppSpacing.md),
-          XfxNavRow(
-            title: 'Change account',
-            subtitle: 'Choose another verified account',
-            onTap: () async {
-              final chosen = await Navigator.of(context).push<BankAccount>(
-                MaterialPageRoute<BankAccount>(
-                  builder: (_) => ChangeNotifierProvider.value(
-                    value: vm,
-                    child: BankAccountsScreen(
-                      selectionMode: true,
-                      filterCurrency: currency,
+          const SizedBox(height: AppSpacing.lg),
+          XfxCard(
+            elevated: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              children: [
+                _ProfitActionRow(
+                  icon: Icons.swap_horiz_rounded,
+                  iconBackground: colors.accentTintSurface,
+                  iconColor: colors.primary,
+                  title: 'Change account',
+                  subtitle: 'Choose another verified account',
+                  onTap: () async {
+                    final chosen =
+                        await Navigator.of(context).push<BankAccount>(
+                      MaterialPageRoute<BankAccount>(
+                        builder: (_) => ChangeNotifierProvider.value(
+                          value: vm,
+                          child: BankAccountsScreen(
+                            selectionMode: true,
+                            filterCurrency: currency,
+                          ),
+                        ),
+                      ),
+                    );
+                    if (chosen != null) {
+                      vm.setProfitDraftBank(chosen);
+                    }
+                  },
+                ),
+                Divider(
+                  height: AppSpacing.lg,
+                  thickness: AppSpacing.borderHairline,
+                  color: colors.border,
+                ),
+                _ProfitActionRow(
+                  icon: Icons.add_business_outlined,
+                  iconBackground: colors.infoSurface,
+                  iconColor: colors.primary,
+                  title: 'Add bank account',
+                  subtitle: 'Additional verification required',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ChangeNotifierProvider.value(
+                        value: vm,
+                        child: AddBankAccountScreen(initialCurrency: currency),
+                      ),
                     ),
                   ),
                 ),
-              );
-              if (chosen != null) {
-                vm.setProfitDraftBank(chosen);
-              }
-            },
-          ),
-          XfxNavRow(
-            title: 'Add bank account',
-            subtitle: 'Additional verification required',
-            showDivider: false,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => ChangeNotifierProvider.value(
-                  value: vm,
-                  child: AddBankAccountScreen(initialCurrency: currency),
-                ),
-              ),
+              ],
             ),
           ),
-          const SizedBox(height: AppSpacing.xxl),
+          const SizedBox(height: AppSpacing.xl),
           XfxButton(
             label: 'Review withdrawal',
             onPressed: selectedBank == null
@@ -485,62 +613,62 @@ class ProfitReviewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<WithdrawalsViewModel>();
+    final colors = context.colors;
     final typography = context.typography;
     final currency = vm.selectedCurrency;
     final amount = vm.profitDraftAmount ?? 0;
     final bank = vm.profitDraftBank ?? vm.defaultBankFor(currency);
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: ListView(
         padding: AppSpacing.screenPadding,
         children: [
-          Text('Review profit withdrawal', style: typography.pageTitle),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Check the details before authenticating.',
-            style: typography.bodyMuted,
+          _ProfitHeroCard(
+            icon: Icons.fact_check_outlined,
+            title: 'Review profit withdrawal',
+            subtitle: 'Eligible profit withdrawal · ${currency.code}',
+            amountText: AppFormatters.formatCurrency(amount, currency: currency),
+            badgeLabel: 'Ready for PIN',
+            badgeEmphasized: true,
+            footnote: 'Check the details before authenticating.',
           ),
           const SizedBox(height: AppSpacing.lg),
           XfxCard(
+            elevated: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  AppFormatters.formatCurrency(amount, currency: currency),
-                  style: typography.financialMedium,
+                Text('Withdrawal summary', style: typography.cardTitle),
+                const SizedBox(height: AppSpacing.md),
+                XfxKeyValueRow(
+                  label: 'Destination',
+                  value: bank != null
+                      ? '${bank.bankName} · ${bank.maskedNumber}'
+                      : 'Not selected',
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Eligible profit withdrawal · ${currency.code}',
-                  style: typography.bodyMuted,
+                XfxKeyValueRow(
+                  label: 'Account name',
+                  value: bank?.accountName ?? 'Unavailable',
+                ),
+                XfxKeyValueRow(
+                  label: 'Amount requested',
+                  value:
+                      AppFormatters.formatCurrency(amount, currency: currency),
+                ),
+                const XfxKeyValueRow(
+                  label: 'Processing fee',
+                  value: 'Shown by provider before final submission',
+                ),
+                const XfxKeyValueRow(
+                  label: 'Source',
+                  value: 'Eligible reported profit',
+                  showDivider: false,
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          XfxKeyValueRow(
-            label: 'Destination',
-            value: bank != null
-                ? '${bank.bankName} · ${bank.maskedNumber}'
-                : 'Not selected',
-          ),
-          XfxKeyValueRow(
-            label: 'Account name',
-            value: bank?.accountName ?? 'Unavailable',
-          ),
-          XfxKeyValueRow(
-            label: 'Amount requested',
-            value: AppFormatters.formatCurrency(amount, currency: currency),
-          ),
-          const XfxKeyValueRow(
-            label: 'Processing fee',
-            value: 'Shown by provider before final submission',
-          ),
-          const XfxKeyValueRow(
-            label: 'Source',
-            value: 'Eligible reported profit',
-            showDivider: false,
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
@@ -622,6 +750,7 @@ class _TransactionPinSheetContentState
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<WithdrawalsViewModel>();
+    final colors = context.colors;
     final typography = context.typography;
 
     return Form(
@@ -631,17 +760,40 @@ class _TransactionPinSheetContentState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           XfxCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            elevated: true,
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(
               children: [
-                Text(
-                  'Pay to ${widget.bank.bankName}',
-                  style: typography.cardTitle,
+                Container(
+                  width: AppSpacing.iconBadgeSize,
+                  height: AppSpacing.iconBadgeSize,
+                  decoration: BoxDecoration(
+                    color: colors.accentTintSurface,
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.account_balance_outlined,
+                    size: AppSpacing.iconSm,
+                    color: colors.primary,
+                  ),
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  '${widget.bank.maskedNumber} · ${widget.bank.accountName}',
-                  style: typography.bodyMuted,
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Pay to ${widget.bank.bankName}',
+                        style: typography.cardTitle,
+                      ),
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        '${widget.bank.maskedNumber} · ${widget.bank.accountName}',
+                        style: typography.bodyMuted,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -712,52 +864,51 @@ class WithdrawalConfirmationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<WithdrawalsViewModel>();
+    final colors = context.colors;
     final typography = context.typography;
 
     return XfxScaffold(
+      backgroundColor: colors.surface,
       appBar: const XfxAppBar(showBrandTitle: true),
       body: ListView(
         padding: AppSpacing.screenPadding,
         children: [
-          Text('Request submitted', style: typography.pageTitle),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Your withdrawal is awaiting review.',
-            style: typography.bodyMuted,
+          _ProfitHeroCard(
+            icon: Icons.check_circle_outline_rounded,
+            title: 'Request submitted',
+            subtitle: WithdrawalFormatters.typeLabel(record.type),
+            amountText: AppFormatters.formatCurrency(
+              record.amount,
+              currency: record.currency,
+            ),
+            badgeLabel: WithdrawalFormatters.statusLabel(record.status),
+            badgeEmphasized: true,
+            footnote: 'Your withdrawal is awaiting review.',
           ),
           const SizedBox(height: AppSpacing.lg),
           XfxCard(
+            elevated: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  AppFormatters.formatCurrency(
-                    record.amount,
-                    currency: record.currency,
-                  ),
-                  style: typography.financialMedium,
+                Text('Request details', style: typography.cardTitle),
+                const SizedBox(height: AppSpacing.md),
+                XfxKeyValueRow(
+                  label: 'Reference',
+                  value: record.reference,
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  '${WithdrawalFormatters.typeLabel(record.type)} · ${WithdrawalFormatters.statusLabel(record.status)}',
-                  style: typography.bodyMuted,
+                XfxKeyValueRow(
+                  label: 'Destination',
+                  value: record.destinationSummary,
+                ),
+                XfxKeyValueRow(
+                  label: 'Submitted',
+                  value: AppFormatters.formatDateTime(record.requestedAt),
+                  showDivider: false,
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          XfxKeyValueRow(
-            label: 'Reference',
-            value: record.reference,
-          ),
-          XfxKeyValueRow(
-            label: 'Destination',
-            value: record.destinationSummary,
-          ),
-          XfxKeyValueRow(
-            label: 'Submitted',
-            value: AppFormatters.formatDateTime(record.requestedAt),
-            showDivider: false,
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
@@ -779,6 +930,277 @@ class WithdrawalConfirmationScreen extends StatelessWidget {
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ProfitHeroCard extends StatelessWidget {
+  const _ProfitHeroCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.amountText,
+    required this.badgeLabel,
+    required this.badgeEmphasized,
+    required this.footnote,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String amountText;
+  final String badgeLabel;
+  final bool badgeEmphasized;
+  final String footnote;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final typography = context.typography;
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            colors.heroGradientStart,
+            colors.heroGradientEnd,
+          ],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.cardShadow,
+            blurRadius: AppSpacing.cardShadowBlur,
+            offset: const Offset(0, AppSpacing.cardShadowOffsetY),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusHero),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -AppSpacing.xxxl,
+              top: -AppSpacing.xxxl,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSpacing.huge * 3.0,
+                  height: AppSpacing.huge * 3.0,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.heroSurface,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: -AppSpacing.huge,
+              bottom: -AppSpacing.huge,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSpacing.huge * 2.2,
+                  height: AppSpacing.huge * 2.2,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.heroSurface,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: AppSpacing.iconBadgeSize,
+                        height: AppSpacing.iconBadgeSize,
+                        decoration: BoxDecoration(
+                          color: colors.heroSurface,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusMd),
+                          border: Border.all(
+                            color: colors.heroBorder,
+                            width: AppSpacing.borderHairline,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          icon,
+                          size: AppSpacing.iconSm,
+                          color: colors.onPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: typography.cardTitle.copyWith(
+                            color: colors.onPrimary,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: badgeEmphasized
+                              ? colors.heroAccent
+                              : colors.heroSurface,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusPill),
+                          border: badgeEmphasized
+                              ? null
+                              : Border.all(
+                                  color: colors.heroBorder,
+                                  width: AppSpacing.borderHairline,
+                                ),
+                        ),
+                        child: Text(
+                          badgeLabel,
+                          style: typography.captionStrong.copyWith(
+                            color: badgeEmphasized
+                                ? colors.onHeroAccent
+                                : colors.onPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    subtitle,
+                    style: typography.bodyMuted.copyWith(
+                      color: colors.heroTextMuted,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      amountText,
+                      style: typography.financialHero.copyWith(
+                        color: colors.onPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.heroSurface,
+                      borderRadius:
+                          BorderRadius.circular(AppSpacing.radiusPill),
+                    ),
+                    child: Text(
+                      footnote,
+                      style: typography.caption.copyWith(
+                        color: colors.heroTextMuted,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfitActionRow extends StatelessWidget {
+  const _ProfitActionRow({
+    required this.icon,
+    required this.iconBackground,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconBackground;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final typography = context.typography;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+        child: Row(
+          children: [
+            Container(
+              width: AppSpacing.iconBadgeSize,
+              height: AppSpacing.iconBadgeSize,
+              decoration: BoxDecoration(
+                color: iconBackground,
+                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+              ),
+              alignment: Alignment.center,
+              child: Icon(icon, size: AppSpacing.iconSm, color: iconColor),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: typography.cardTitle),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    subtitle,
+                    style: typography.caption,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Container(
+              width: AppSpacing.avatarSm,
+              height: AppSpacing.avatarSm,
+              decoration: BoxDecoration(
+                color: colors.surface,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: colors.border,
+                  width: AppSpacing.borderHairline,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                Icons.north_east_rounded,
+                size: AppSpacing.iconXs,
+                color: colors.textPrimary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
